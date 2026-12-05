@@ -1,4 +1,4 @@
-# Install, update and uninstall
+﻿# Install, update and uninstall
 
 ## Install
 Use Windows x64 with .NET Framework 4.8 or later. Download only the named executable ZIP from [official releases](https://github.com/cristhyandp21/Nerd-Launcher/releases). Extract the ZIP into a directory you own (e.g. Documents\Nerd Launcher); do not run it directly from a compressed folder. Normal use does not require elevation. Portal integration needs Microsoft's separately installed Edge WebView2 Runtime. It is not installed silently by this launcher.
@@ -10,7 +10,7 @@ In Settings, check for a new launcher version and confirm installation. The upda
 
 ## Uninstall
 1. Exit Minecraft and completely close the launcher (including the notification area icon).
-2. If using Microsoft login, switch to an offline profile first if you wish to clear the stored session, and revoke app access through your Microsoft account if desired.
+2. If using Microsoft login, remove each account in the 0.32.0 development account manager before exiting if you wish to delete its local credentials, and revoke app access through your Microsoft account if desired. In older versions through 0.31.2, switching offline cleared the single stored session.
 3. Back up worlds, screenshots, personal configuration and any other wanted files.
 4. Delete the extracted launcher folder and any updater backup/staging directories within it. Delete shortcuts you created.
 5. Optional: remove `%LOCALAPPDATA%\RN Team\Nerd Launcher`. This permanently deletes local game instances, saves, downloaded assets, sessions and preferences. Do not delete this directory if you want to retain them.

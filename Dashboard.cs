@@ -33,7 +33,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -99,7 +99,7 @@ internal sealed partial class Dashboard : Form
                 "Os perfis foram recuperados da última cópia de segurança.";
             if (data == null) data = new Preferences();
         }
-        if (string.IsNullOrEmpty(data.Java)) data.Java = Vanilla.FindJava();
+        InitAccounts(); if (string.IsNullOrEmpty(data.Java)) data.Java = Vanilla.FindJava();
         art = new[] { "city", "farm", "castle", "sky" }.Select(ReadArt).ToArray();
         using (var iconStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("nerd.ico"))
             if (iconStream != null) using (var icon = new Icon(iconStream)) Icon = (Icon)icon.Clone();
@@ -141,7 +141,7 @@ internal sealed partial class Dashboard : Form
 
         var header = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Nav, Padding = new Padding(24, 16, 24, 16) };
         global.AccessibleName = "Buscar modpacks (Ctrl+K)";
-        user.Click += (sender, e) => Go("Conta");
+        user.Click += (sender, e) => ShowAccountMenu();
         user.Dock = DockStyle.None;
         user.Width = 232;
         headerSearch = new SearchBar(global, StartQuickSearch);
@@ -341,7 +341,7 @@ internal sealed partial class Dashboard : Form
         body.Padding = new Padding(24, 24, 24, 24);
         body.Width = viewport.ClientSize.Width;
         current = page; layoutWidth = WidthForPage; UpdateHistoryButtons();
-        user.Text = microsoftAccount == null ? data.Nickname : microsoftAccount.Name; user.AccessibleName = "Conta: " + user.Text; RefreshAvatar();
+        user.Text = !testing&&(accountStore==null||accountStore.Active==null)?"Selecionar conta":microsoftAccount == null ? data.Nickname : microsoftAccount.Name; user.AccessibleName = "Conta: " + user.Text; RefreshAvatar();
         foreach (var link in buttons) {
             Color selected = link.Key == page ? Purple : Nav;
             if (link.Value.BackColor != selected) link.Value.BackColor = selected;

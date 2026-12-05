@@ -198,7 +198,7 @@ internal sealed partial class Dashboard
 
     private async void InstallModpack(Pack pack, PackRelease release,bool launchAfter)
     {
-        if (busy) return; var installed=data.Instances.FirstOrDefault(i=>i.PackProjectId==pack.Id&&i.PackReleaseId==release.Id); if(installed!=null){Play(installed,launchAfter);return;}
+        if (busy||signingIn||launchAfter&&!ReadyToLaunch()) return; var installed=data.Instances.FirstOrDefault(i=>i.PackProjectId==pack.Id&&i.PackReleaseId==release.Id); if(installed!=null){Play(installed,launchAfter);return;}
         var operation = new CancellationTokenSource();
         busy = canCancel = true;
         preparation = operation;

@@ -6,11 +6,11 @@ Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team 
 
 ## Current status
 
-The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.31.2** with privacy, build-integrity improvements, mod loaders, Modrinth modpacks, per-instance mod/resource management and redesigned dark-theme selection controls. See [interface fixes](UI_RENDERING.md) and [navigation and server cards](NAVIGATION_AND_SERVERS.md). The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
+The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.32.0** with privacy, build-integrity improvements, mod loaders, Modrinth modpacks, per-instance mod/resource management and redesigned dark-theme selection controls. See [interface fixes](UI_RENDERING.md) and [navigation and server cards](NAVIGATION_AND_SERVERS.md). The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
 
 Implemented:
 - Minecraft Vanilla installation, Java runtime selection and isolated game instances.
-- Microsoft browser sign-in using OAuth authorization code with PKCE, plus local offline profiles for local play. Microsoft authentication is needed for authenticated online play.
+- Microsoft browser sign-in using OAuth authorization code with PKCE, plus local offline profiles for local play. Microsoft authentication is needed for authenticated online play. Multi Accounts stores multiple Microsoft/offline profiles and uses one manually selected active account. See [account management](MULTI_ACCOUNTS.md).
 - Modrinth search, release selection and installation of supported .mrpack client modpacks. See [modpack installation](MODPACKS.md).
 - Per-instance mod installation, version selection, required dependency resolution, activation/deactivation, removal with backup, original manifest JAR repair, and ZIP resource/shader management. See [mod manager](MOD_MANAGER.md).
 - Rede Nerds server directory, live status and news, with optional automatic network refreshes in the development build.

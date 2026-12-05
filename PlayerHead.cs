@@ -97,7 +97,7 @@ internal sealed partial class Dashboard
 {
     private string avatarKey;
     private int avatarRevision;
-    private string AvatarKey { get { return microsoftAccount!=null ? "ms-"+microsoftAccount.Id.ToLowerInvariant() : "offline-"+data.Nickname.ToLowerInvariant(); } }
+    private string AvatarKey { get { return microsoftAccount!=null ? "ms-"+microsoftAccount.Id.ToLowerInvariant() : !testing&&accountStore!=null&&accountStore.Active!=null&&accountStore.Active.Mode=="microsoft"?"ms-"+accountStore.Active.MinecraftId:"offline-"+data.Nickname.ToLowerInvariant(); } }
     private string AvatarPath(string key,bool local) { return Path.Combine(root,"avatars",key+(local?".local.png":".png")); }
     private void SetHead(Image head)
     {
@@ -114,7 +114,7 @@ internal sealed partial class Dashboard
         avatarKey=key;
         int revision=++avatarRevision;
         string nick=microsoftAccount==null?data.Nickname:microsoftAccount.Name;
-        string uuid=microsoftAccount==null?null:microsoftAccount.Id;
+        string uuid=microsoftAccount!=null?microsoftAccount.Id:!testing&&accountStore!=null&&accountStore.Active!=null&&accountStore.Active.Mode=="microsoft"?accountStore.Active.MinecraftId:null;
         string path=AvatarPath(key,false);
         var local=uuid==null&&!testing?PlayerHead.Read(AvatarPath(key,true)):null;
         var cached=testing?null:PlayerHead.Read(path);

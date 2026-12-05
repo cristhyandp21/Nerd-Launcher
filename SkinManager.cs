@@ -93,7 +93,7 @@ internal sealed partial class Dashboard
             }
         }finally{
             if(CanManageSkins&&microsoftAccount.Id==account.Id){
-                try{MicrosoftAuth.SaveSession(root,microsoftAccount);}catch(Exception){skinStatus+=" Não foi possível salvar a sessão renovada.";}
+                try{SaveActiveSession(microsoftAccount);}catch(Exception){skinStatus+=" Não foi possível salvar a sessão renovada.";}
                 if(changed||profileRead){
                     ++avatarRevision;avatarKey=AvatarKey;
                     if(selectedSkin!=null){

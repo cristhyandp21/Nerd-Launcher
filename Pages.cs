@@ -281,28 +281,11 @@ internal sealed partial class Dashboard
 
     private static TextBox NicknameInput(){var field=Input(260,16);field.AutoSize=true;field.Height=field.PreferredHeight;return field;}
 
-    private bool SelectOffline(string nickname, IWin32Window owner)
-    {
-        if(busy||signingIn)return false; nickname = nickname.Trim();
-        if (!Preferences.NicknameValid(nickname)) { PopupMessage(owner, "Use de 3 a 16 letras, números ou sublinhados."); return false; }
-        string previousMode = data.AccountMode, previousName = data.Nickname;
-        var previousAccount = microsoftAccount;
-        data.Nickname = nickname; data.AccountMode = "offline"; microsoftAccount = null;
-        if (!Save("Conta")) {
-            data.AccountMode = previousMode; data.Nickname = previousName; microsoftAccount = previousAccount;
-            PopupMessage(owner, "Não foi possível salvar o perfil. Tente novamente."); return false;
-        }
-        try { MicrosoftAuth.ClearSession(root); } catch (Exception) { PopupMessage(owner, "Perfil offline salvo, mas não foi possível remover a sessão Microsoft do disco."); }
-        return true;
-    }
-
     internal bool EnsureAccount()
     {
-        if(!EnsurePrivacy())return false; if (data.AccountMode == "offline" && Preferences.NicknameValid(data.Nickname)) return true;
-        if (data.AccountMode == "microsoft") {
-            microsoftAccount = MicrosoftAuth.LoadSession(root);
-            if (microsoftAccount != null) { Go("Início"); return true; }
-        }
+        if(!EnsurePrivacy())return false;
+        if(accountStore==null){Go("Conta");return true;}
+        if(accountStore.Accounts.Count>0){if(accountStore.Active==null||(data.AccountMode=="microsoft"&&microsoftAccount==null))Go("Conta");else Go("Início");return true;}
         var fields = Column();
         using (var dialog = Dialog("Bem-vindo ao Nerd Launcher", fields))
         {
@@ -318,7 +301,7 @@ internal sealed partial class Dashboard
             var nickname = NicknameInput();
             Field(fields, "Escolha seu nick", nickname);
             var offline = Btn("Continuar offline", () => {
-                if (SelectOffline(nickname.Text, dialog)) dialog.DialogResult = DialogResult.OK;
+                if (AddOfflineAccount(nickname.Text, dialog)) dialog.DialogResult = DialogResult.OK;
             }, true);
             offline.Enabled = false;
             nickname.TextChanged += (s,e) => offline.Enabled = Preferences.NicknameValid(nickname.Text.Trim());
@@ -329,31 +312,9 @@ internal sealed partial class Dashboard
         return true;
     }
 
-    private void Account(FlowLayoutPanel body)
+    private bool SignInMicrosoft(IWin32Window owner,string expectedId=null)
     {
-        body.Controls.Add(LabelText("Conta", 24, Ink, true));
-        var online = Card(Math.Min(760, WidthForPage));
-        online.Controls.Add(LabelText("Conta Microsoft", 15, Ink, true));
-        online.Controls.Add(LabelText(microsoftAccount == null ? "Entre com sua conta Minecraft Java no navegador." : "Conectado: " + microsoftAccount.Name, 10, Blue));
-        var login = Btn(microsoftAccount == null ? "Entrar com Microsoft" : "Trocar conta", () => SignInMicrosoft(this), true);
-        login.Enabled = !signingIn && !busy;
-        online.Controls.Add(login);
-        body.Controls.Add(online);
-        var card = Card(Math.Min(760, WidthForPage));
-        card.Controls.Add(LabelText("Perfil offline", 15, Ink, true));
-        card.Controls.Add(LabelText("Use um apelido para jogar localmente, sem autenticação Microsoft.", 10, Muted, false, 505));
-        var name = NicknameInput();
-        name.Text = data.AccountMode == "offline" ? data.Nickname : "";
-        Field(card, "Apelido", name);
-        var offline = Btn("Usar conta offline", () => SelectOffline(name.Text, this), true);
-        offline.Enabled = !busy && !signingIn;
-        card.Controls.Add(offline);
-        body.Controls.Add(card);
-    }
-
-    private bool SignInMicrosoft(IWin32Window owner)
-    {
-        if (busy || signingIn || testing) return false;
+        if (AccountsLocked || testing) return false;
         signingIn = true;
         bool completed = false;
         try {
@@ -372,14 +333,8 @@ internal sealed partial class Dashboard
                     try {
                         var result = await Task.Run(() => MicrosoftAuth.SignIn(cancel.Token));
                         if (cancel.IsCancellationRequested || dialog.IsDisposed) return;
-                        var previous = microsoftAccount; string previousMode = data.AccountMode;
-                        MicrosoftAuth.SaveSession(root, result);
-                        microsoftAccount = result; data.AccountMode = "microsoft";
-                        if (!Save("Conta")) {
-                            microsoftAccount = previous; data.AccountMode = previousMode;
-                            if (previous != null) MicrosoftAuth.SaveSession(root, previous); else MicrosoftAuth.ClearSession(root);
-                            throw new IOException("Não foi possível salvar sua conta.");
-                        }
+                        accountStore.AddMicrosoft(accountRoot,result,expectedId);
+                        SyncActiveAccount();
                         completed = true;
                         dialog.Close();
                     } catch (OperationCanceledException) { }
@@ -484,7 +439,7 @@ internal sealed partial class Dashboard
 
     private async void Play(Instance instance, bool launch = true)
     {
-        if (!BeginInstanceOperation(instance,launch)) return;
+        if(busy||signingIn||launch&&!ReadyToLaunch())return; if (!BeginInstanceOperation(instance,launch)) return;
         var operation = new CancellationTokenSource();
         preparation = operation;
         canCancel = true;
@@ -504,8 +459,8 @@ internal sealed partial class Dashboard
             int exit = await Task.Run(() =>
             {
                                 if (selectedAccount != null) {
-                    selectedAccount = MicrosoftAuth.Renew(selectedAccount); MicrosoftAuth.SaveSession(root, selectedAccount);
-                    Invoke((Action)(() => { microsoftAccount = selectedAccount; RefreshAvatar(); }));
+                    selectedAccount = MicrosoftAuth.Renew(selectedAccount); operation.Token.ThrowIfCancellationRequested();
+                    Invoke((Action)(() => { SaveActiveSession(selectedAccount); }));
                 }
                 var process = Vanilla.Prepare(root, player, memory, java, progress.Report, id, version, operation.Token, selectedAccount,selectedLoader,selectedLoaderVersion);
                 if (!launch) return 0;
