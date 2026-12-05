@@ -1,0 +1,195 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+
+public sealed class Instance
+{
+    public Instance() { GameVersion = Vanilla.DefaultVersion; }
+    public string GameVersion { get; set; }
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public int Memory { get; set; }
+}
+
+public sealed class Server
+{
+    public string Name { get; set; }
+    public string Host { get; set; }
+    public int Port { get; set; }
+}
+
+public sealed class Preferences
+{
+    public string Nickname { get; set; }
+    public string AccountMode { get; set; }
+    public string CloseBehavior { get; set; } public bool AutoUpdateCheck { get; set; } public bool PrivacyAcknowledged { get; set; } public bool BackgroundNetwork { get; set; } public bool AllowAvatarLookup { get; set; }
+    public string LastPlayedInstanceId { get; set; }
+    public string Java { get; set; }
+    public int Memory { get; set; }
+    public List<Instance> Instances { get; set; }
+    public List<Server> Servers { get; set; }
+
+    public Preferences()
+    {
+        Nickname = "NerdPlayer"; CloseBehavior = "ask"; AutoUpdateCheck=false;
+        Java = "";
+        Memory = 4096;
+        Instances = new List<Instance>();
+        Servers = new List<Server>();
+    }
+
+    internal static Preferences Load(string path)
+    {
+        if (!File.Exists(path)) return new Preferences();
+        if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException("O arquivo de configuração excede o limite.");
+        var data = new JavaScriptSerializer().Deserialize<Preferences>(File.ReadAllText(path));
+        if (data == null || data.Instances == null || data.Servers == null ||
+            data.Instances.Any(item => item == null || !Vanilla.Supports(item.GameVersion) || string.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 48 || !Regex.IsMatch(item.Id ?? "", @"\A[a-f0-9]{32}\z") || !MemoryValid(item.Memory)) ||
+            data.Instances.Select(item => item.Id).Distinct().Count() != data.Instances.Count ||
+            data.Servers.Any(server => !ValidServer(server)) ||
+            !MemoryValid(data.Memory) || !NicknameValid(data.Nickname) || (data.AccountMode != null && data.AccountMode != "offline" && data.AccountMode != "microsoft"))
+            throw new InvalidDataException("Há dados inválidos no arquivo de configuração.");
+        if(data.CloseBehavior!="background"&&data.CloseBehavior!="exit")data.CloseBehavior="ask";
+        if(!data.Instances.Any(i=>i.Id==data.LastPlayedInstanceId))data.LastPlayedInstanceId=null;
+        return data;
+    }
+
+    internal void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            File.WriteAllText(temporary, new JavaScriptSerializer().Serialize(this), new UTF8Encoding(false));
+            if (File.Exists(path)) File.Replace(temporary, path, path + ".bak");
+            else File.Move(temporary, path);
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    internal static bool NicknameValid(string name) { return Regex.IsMatch(name ?? "", @"\A[A-Za-z0-9_]{3,16}\z"); }
+    internal static bool MemoryValid(int value) { return value >= 1024 && value <= 16384 && value % 256 == 0; }
+
+    internal static bool ValidServer(Server server)
+    {
+        return server != null && !string.IsNullOrWhiteSpace(server.Name) && server.Port >= 1 && server.Port <= 65535 &&
+            !string.IsNullOrWhiteSpace(server.Host) && server.Host.Length <= 253 &&
+            Uri.CheckHostName(server.Host) != UriHostNameType.Unknown;
+    }
+}
+
+internal sealed class Pack
+{
+    internal string Id, Title, Author, Description, IconUrl; internal byte[] IconBytes;
+    internal long Downloads;
+
+    internal static Pack[] Search(string term, string loader, string root, out DateTime? cached, int limit = 24)
+    {
+        var facets = loader.Length == 0 ? "[[\"project_type:modpack\"]]" :
+            "[[\"project_type:modpack\"],[\"categories:" + loader + "\"]]";
+        var address = "https://api.modrinth.com/v2/search?limit=" + Math.Max(1,Math.Min(100,limit)) + "&facets=" + Uri.EscapeDataString(facets) +
+            "&query=" + Uri.EscapeDataString(term) + "&index=" + (term.Length == 0 ? "downloads" : "relevance");
+        var json = Vanilla.Json(ModrinthCatalog.Read(root, address, 3 * 1024 * 1024, out cached));
+        return ((object[])json["hits"]).Select(Vanilla.Object).Select(pack => new Pack {
+            Id = Vanilla.Field(pack, "project_id"),
+            Title = Vanilla.Field(pack, "title"), IconUrl = pack.ContainsKey("icon_url") ? pack["icon_url"] as string : null,
+            Author = Vanilla.Field(pack, "author"),
+            Description = Vanilla.Field(pack, "description"),
+            Downloads = Convert.ToInt64(pack["downloads"])
+        }).Where(pack => Regex.IsMatch(pack.Id, @"\A[A-Za-z0-9]{8}\z")).ToArray();
+    }
+}
+
+internal static class ServerStatus
+{
+    internal static string Query(Server server) { string version; return QueryVersion(server,out version); }
+    internal static string QueryVersion(Server server,out string version)
+    {
+        version = ""; if (!Preferences.ValidServer(server)) throw new ArgumentException("Endereço de servidor inválido.");
+        var destination = MinecraftDns.Resolve(server);
+        var watch = Stopwatch.StartNew();
+        using (var client = new TcpClient())
+        {
+            var connection = client.BeginConnect(destination.Host, destination.Port, null, null);
+            using (var signal = connection.AsyncWaitHandle)
+                if (!signal.WaitOne(3500)) throw new IOException("O servidor demorou para responder.");
+            client.EndConnect(connection);
+            client.ReceiveTimeout = client.SendTimeout = 3500;
+            using (var stream = client.GetStream())
+            using (var handshake = new MemoryStream())
+            {
+                var host = Encoding.UTF8.GetBytes(server.Host);
+                WriteVar(handshake, 0);
+                WriteVar(handshake, 767);
+                WriteVar(handshake, host.Length);
+                handshake.Write(host, 0, host.Length);
+                handshake.WriteByte((byte)(server.Port >> 8));
+                handshake.WriteByte((byte)server.Port);
+                WriteVar(handshake, 1);
+                WriteVar(stream, (int)handshake.Length);
+                handshake.WriteTo(stream);
+                stream.Write(new byte[] { 1, 0 }, 0, 2);
+                stream.Flush();
+
+                int length = ReadVar(stream);
+                if (length < 2 || length > 262144) throw new InvalidDataException("Resposta de status inválida.");
+                var payload = ReadExact(stream, length, watch);
+                using (var packet = new MemoryStream(payload))
+                {
+                    if (ReadVar(packet) != 0) throw new InvalidDataException("Resposta de status inválida.");
+                    int size = ReadVar(packet);
+                    if (size < 0 || size != packet.Length - packet.Position) throw new InvalidDataException("Tamanho de status inválido.");
+                    var status = Vanilla.Json(ReadExact(packet, size, watch));
+                    object v; if(status.TryGetValue("version",out v)) { object n; if(Vanilla.Object(v).TryGetValue("name",out n)) version=PortalCatalog.Text(n as string,100); }
+                    var players = Vanilla.Object(status["players"]);
+                    return Convert.ToInt32(players["online"]) + "/" + Convert.ToInt32(players["max"]) +
+                        " jogadores";
+                }
+            }
+        }
+    }
+
+    private static byte[] ReadExact(Stream stream, int length, Stopwatch watch)
+    {
+        var buffer = new byte[length];
+        for (int offset = 0; offset < length;)
+        {
+            if (watch.ElapsedMilliseconds >= 8000) throw new IOException("O servidor demorou para responder.");
+            var size = stream.Read(buffer, offset, length - offset);
+            if (size <= 0) throw new EndOfStreamException();
+            offset += size;
+        }
+        return buffer;
+    }
+
+    private static void WriteVar(Stream stream, int value)
+    {
+        while (value >= 128)
+        {
+            stream.WriteByte((byte)((value & 127) | 128));
+            value >>= 7;
+        }
+        stream.WriteByte((byte)value);
+    }
+
+    private static int ReadVar(Stream stream)
+    {
+        int result = 0;
+        for (int shift = 0; shift <= 28; shift += 7)
+        {
+            int value = stream.ReadByte();
+            if (value < 0) throw new EndOfStreamException();
+            if (shift == 28 && (value & 240) != 0) throw new InvalidDataException("Número de pacote inválido.");
+            result |= (value & 127) << shift;
+            if ((value & 128) == 0) return result;
+        }
+        throw new InvalidDataException("Número de pacote inválido.");
+    }
+}

@@ -1,0 +1,7 @@
+Nerd Launcher uses Microsoft.Web.WebView2.Core and WebView2Loader from Microsoft.Web.WebView2 1.0.2903.40.
+Copyright Microsoft Corporation. All rights reserved.
+
+The original Microsoft package, its license agreement and notices are available at
+https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.2903.40
+
+The WebView2 Runtime is distributed and updated by Microsoft.

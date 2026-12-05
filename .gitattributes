@@ -1,0 +1,11 @@
+* text=auto
+*.cs text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+WebView2-LICENSE.txt -text -whitespace
+WebView2-NOTICE.txt -text -whitespace
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary

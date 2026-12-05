@@ -1,0 +1,357 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+internal static partial class Vanilla
+{
+    internal const string DefaultVersion = "1.21.1";
+    internal const string UserAgent = "RN-Team/Nerd-Launcher/0.28.1 (https://redenerds.com.br)";
+    private const string Manifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    private static readonly string[] MojangMeta = { "piston-meta.mojang.com" };
+    private static readonly string[] MojangData = { "piston-meta.mojang.com", "piston-data.mojang.com", "libraries.minecraft.net", "resources.download.minecraft.net" };
+    private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+
+    internal static Dictionary<string, object> Object(object value)
+    {
+        var result = value as Dictionary<string, object>;
+        if (result == null) throw new InvalidDataException("Objeto ausente nos metadados.");
+        return result;
+    }
+
+    internal static string Field(Dictionary<string, object> data, string key)
+    {
+        var value = data[key] as string;
+        if (value == null) throw new InvalidDataException("Campo inválido nos metadados: " + key);
+        return value;
+    }
+
+    internal static Dictionary<string, object> Json(byte[] bytes)
+    {
+        var serializer = new JavaScriptSerializer { MaxJsonLength = 24 * 1024 * 1024, RecursionLimit = 32 };
+        return Object(serializer.DeserializeObject(Utf8.GetString(bytes)));
+    }
+
+    private static HttpWebResponse Request(string url, string[] hosts)
+    {
+        Uri uri;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0 || !hosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidDataException("Fonte de rede não autorizada.");
+
+        var request = (HttpWebRequest)WebRequest.Create(uri);
+        request.UserAgent = UserAgent;
+        request.AllowAutoRedirect = false;
+        request.Timeout = 15000;
+        request.ReadWriteTimeout = 20000;
+        var response = (HttpWebResponse)request.GetResponse();
+        if (response.StatusCode == HttpStatusCode.OK) return response;
+        response.Dispose();
+        throw new IOException("Resposta inesperada da fonte.");
+    }
+
+    internal static byte[] Fetch(string address, string[] hosts, int maximum)
+    {
+        using (var response = Request(address, hosts))
+        using (var input = response.GetResponseStream())
+        using (var output = new MemoryStream())
+        {
+            Copy(input, output, maximum);
+            return output.ToArray();
+        }
+    }
+
+    private static void Copy(Stream input, Stream output, long maximum, CancellationToken token = default(CancellationToken), MicrosoftSession account = null)
+    {
+        var buffer = new byte[32768];
+        long received = 0;
+        int read;
+        var clock = Stopwatch.StartNew();
+        while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+        {
+            token.ThrowIfCancellationRequested();
+            received += read;
+            if (received > maximum || clock.Elapsed > TimeSpan.FromMinutes(maximum > 16L * 1024 * 1024 ? 45 : 10))
+                throw new IOException("O download ultrapassou o limite de tamanho ou tempo.");
+            output.Write(buffer, 0, read);
+        }
+    }
+
+    internal static string SafePath(string root, string relative)
+    {
+        var parts = relative.Split('/');
+        foreach (string part in parts)
+            if (!Regex.IsMatch(part, @"\A[A-Za-z0-9_.+-]+\z") || part.EndsWith(".", StringComparison.Ordinal) ||
+                Regex.IsMatch(part, @"\A(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|\z)", RegexOptions.IgnoreCase))
+                throw new InvalidDataException("Caminho inválido nos metadados.");
+        return Path.Combine(root, Path.Combine(parts));
+    }
+
+    private static bool Valid(string path, string hash, long? size)
+    {
+        if (!File.Exists(path)) return false;
+        using (var file = File.OpenRead(path))
+        using (var sha = SHA1.Create())
+        {
+            if (file.Length > 256L * 1024 * 1024 || size.HasValue && file.Length != size.Value) return false;
+            return Hex(sha.ComputeHash(file)) == hash;
+        }
+    }
+
+    private static void Download(string url, string path, string hash, long? size, string[] hosts, long limit,
+        IEnumerable<string> sources = null, CancellationToken token = default(CancellationToken), MicrosoftSession account = null)
+    {
+        if (!Regex.IsMatch(hash, @"\A[0-9a-f]{40}\z") || size.HasValue && (size.Value < 0 || size.Value > limit))
+            throw new InvalidDataException("Tamanho ou hash inválido nos metadados.");
+        token.ThrowIfCancellationRequested();
+        if (Valid(path, hash, size)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            bool available = false;
+            if (sources != null)
+                foreach (var source in sources)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!File.Exists(source)) continue;
+                    var length = new FileInfo(source).Length;
+                    if (length > limit || size.HasValue && length != size.Value) continue;
+                    using (var input = File.OpenRead(source))
+                    using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                        Copy(input, file, size ?? limit, token);
+                    if (Valid(temp, hash, size)) { available = true; break; }
+                }
+            if (!available)
+            {
+                using (var response = Request(url, hosts))
+                using (var input = response.GetResponseStream())
+                using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                    Copy(input, file, size ?? limit, token);
+                if (!Valid(temp, hash, size)) throw new IOException("A verificação de integridade falhou em " + Path.GetFileName(path));
+            }
+            if (File.Exists(path)) File.Replace(temp, path, null);
+            else File.Move(temp, path);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    private static void Artifact(Dictionary<string, object> spec, string path, string[] existing, string relative, CancellationToken token)
+    {
+        Download(Field(spec, "url"), path, Field(spec, "sha1"),
+            Convert.ToInt64(spec["size"], CultureInfo.InvariantCulture), MojangData, 256L * 1024 * 1024,
+            existing.Select(dir => SafePath(dir, relative)), token);
+    }
+
+    private static bool WindowsLibrary(Dictionary<string, object> library)
+    {
+        object raw;
+        if (!library.TryGetValue("rules", out raw)) return true;
+        var allowed = false;
+        foreach (var item in (object[])raw)
+        {
+            var rule = Object(item);
+            if (rule.ContainsKey("features")) continue;
+            object os;
+            if (rule.TryGetValue("os", out os))
+            {
+                var system = Object(os);
+                object value;
+                if (system.TryGetValue("name", out value) && (string)value != "windows") continue;
+                if (system.TryGetValue("arch", out value) &&
+                    (string)value != "x86_64" && (string)value != "amd64") continue;
+                if (system.ContainsKey("version")) continue;
+            }
+            allowed = Field(rule, "action") == "allow";
+        }
+        return allowed;
+    }
+
+    internal static ProcessStartInfo Prepare(string root, string name, int memory, string java, Action<string> report,
+        string instanceId = null, string gameVersion = DefaultVersion, CancellationToken token = default(CancellationToken), MicrosoftSession account = null)
+    {
+        if (!Regex.IsMatch(name, @"\A[A-Za-z0-9_]{3,16}\z") || memory < 1024 || memory > 16384)
+            throw new ArgumentException("Escolha um apelido válido e RAM entre 1024 e 16384 MiB.");
+        if (!Supports(gameVersion)) throw new ArgumentException("Versão Vanilla incompatível.");
+        if (!Environment.Is64BitOperatingSystem)
+            throw new ArgumentException("É necessário um sistema Windows x64.");
+        if (root.Contains(";")) throw new IOException("A pasta do launcher contém ponto e vírgula.");
+        if (instanceId != null && !Regex.IsMatch(instanceId, @"\A[a-f0-9]{32}\z")) throw new ArgumentException("Identificador de instância inválido.");
+        Directory.CreateDirectory(root);
+        using (var gate = new FileStream(Path.Combine(root, "installation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            return PrepareLocked(root, name, memory, java, report, instanceId, gameVersion, token, account);
+    }
+
+    private static ProcessStartInfo PrepareLocked(string root, string name, int memory, string java, Action<string> report,
+        string instanceId, string gameVersion, CancellationToken token, MicrosoftSession account)
+    {
+        var existing = LocalInstalls();
+        report("Lendo a versão " + gameVersion + ".");
+        var details = ReadMetadata(root, gameVersion, existing, token);
+        var runtime = Object(details["javaVersion"]);
+        int major = Convert.ToInt32(runtime["majorVersion"], CultureInfo.InvariantCulture);
+        if (JavaMajor(java) != major) java = FindJava(major);
+        if (string.IsNullOrEmpty(java)) java = ManagedJava(root, Field(runtime, "component"), major, report, token);
+        var id = account == null ? OfflineId(name) : account.Id;
+        string game = Path.Combine(root, "instances", gameVersion, instanceId ?? id);
+        Directory.CreateDirectory(game);
+        string natives = Path.Combine(root, "natives", gameVersion);
+        Directory.CreateDirectory(natives);
+        report("Verificando o cliente e as bibliotecas de " + gameVersion + ".");
+        var client = Path.Combine(root, gameVersion + ".jar");
+        Artifact(Object(Object(details["downloads"])["client"]), client, existing, "versions/" + gameVersion + "/" + gameVersion + ".jar", token);
+        var classpath = PrepareLibraries(details, root, natives, existing, token);
+        classpath.Add(client);
+
+        var assets = Path.Combine(root, "assets");
+        var index = Object(details["assetIndex"]);
+        var indexId = Field(index, "id");
+        string relativeIndex = "assets/indexes/" + indexId + ".json";
+        var indexPath = SafePath(root, relativeIndex);
+        if (Convert.ToInt64(index["size"], CultureInfo.InvariantCulture) > 16 * 1024 * 1024)
+            throw new IOException("O índice de recursos é grande demais.");
+        Artifact(index, indexPath, existing, relativeIndex, token);
+        var objects = Object(Json(File.ReadAllBytes(indexPath))["objects"]).Values.Select(Object)
+            .GroupBy(spec => Field(spec, "hash")).Select(group => group.First()).ToArray();
+        int done = 0;
+        report("Verificando recursos do jogo (0/" + objects.Length + ").");
+        Parallel.ForEach(objects, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = token }, spec =>
+        {
+            var hash = Field(spec, "hash");
+            if (!Regex.IsMatch(hash, @"\A[0-9a-f]{40}\z")) throw new IOException("Identificador de recurso inválido.");
+            var suffix = hash.Substring(0, 2) + "/" + hash;
+            var relative = "assets/objects/" + suffix;
+            Download("https://resources.download.minecraft.net/" + suffix, SafePath(root, relative), hash,
+                Convert.ToInt64(spec["size"], CultureInfo.InvariantCulture), MojangData, 64L * 1024 * 1024,
+                existing.Select(dir => SafePath(dir, relative)), token);
+            int count = Interlocked.Increment(ref done);
+            if (count % 250 == 0 || count == objects.Length) report("Recursos verificados: " + count + "/" + objects.Length + ".");
+        });
+
+        var args = new List<string> { "-Xmx" + memory + "M", "-Dlog4j2.formatMsgNoLookups=true",
+            "-Dminecraft.launcher.brand=NerdLauncher", "-Dminecraft.launcher.version=0.28.1",
+            "-Djava.library.path=" + natives, "-Djna.tmpdir=" + natives,
+            "-Dorg.lwjgl.system.SharedLibraryExtractPath=" + natives, "-Dio.netty.native.workdir=" + natives };
+        if (major >= 25) { args.Add("--enable-native-access=ALL-UNNAMED"); args.Add("--sun-misc-unsafe-memory-access=allow"); }
+        object raw;
+        if (details.TryGetValue("logging", out raw))
+        {
+            var log = Object(Object(Object(raw)["client"])["file"]);
+            var relative = "assets/log_configs/" + Field(log, "id");
+            var target = SafePath(root, relative);
+            Artifact(log, target, existing, relative, token);
+            args.Add("-Dlog4j.configurationFile=" + new Uri(target).AbsoluteUri);
+        }
+        args.AddRange(new[] { "-cp", string.Join(";", classpath), "net.minecraft.client.main.Main",
+            "--username", name, "--version", gameVersion, "--gameDir", game, "--assetsDir", assets,
+            "--assetIndex", indexId, "--uuid", id, "--accessToken", account == null ? "0" : account.AccessToken, "--versionType", "release" });
+        var modern = details.ContainsKey("arguments") ? (object[])Object(details["arguments"])["game"] : new object[0];
+        if (modern.Length == 0 || modern.Contains("--userType")) args.AddRange(new[] { "--userType", account == null ? "legacy" : "msa" });
+        if (modern.Contains("--clientId")) args.AddRange(new[] { "--clientId", account == null ? "" : MicrosoftAuth.ClientId });
+        if (modern.Contains("--xuid")) args.AddRange(new[] { "--xuid", "" });
+
+        var start = new ProcessStartInfo(java, string.Join(" ", args.Select(Quote))) {
+            WorkingDirectory = game, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
+        };
+        foreach (string variable in new[] { "_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS" })
+            start.EnvironmentVariables.Remove(variable);
+        token.ThrowIfCancellationRequested();
+        if (!InstanceServers.Seed(root, game))
+            report("Não foi possível adicionar os endereços à lista Multiplayer existente. Eles estão disponíveis na aba Servidores.");
+        AtomicText(Path.Combine(game, "nerd-installed.txt"), gameVersion);
+        return start;
+    }
+
+    internal static string Quote(string value)
+    {
+        // Windows CommandLineToArgvW quoting, including backslashes before quotes and at the end.
+        return "\"" + Regex.Replace(value, "(\\\\*)(\"|$)", match =>
+        {
+            var slash = match.Groups[1].Value;
+            return slash + slash + (match.Groups[2].Success && match.Groups[2].Value.Length != 0 ? "\\\"" : "");
+        }) + "\"";
+    }
+
+    internal static string OfflineId(string name)
+    {
+        using (var md5 = MD5.Create())
+        {
+            var bytes = md5.ComputeHash(Encoding.UTF8.GetBytes("OfflinePlayer:" + name));
+            bytes[6] = (byte)((bytes[6] & 15) | 48);
+            bytes[8] = (byte)((bytes[8] & 63) | 128);
+            return Hex(bytes);
+        }
+    }
+
+    private static string Hex(byte[] bytes)
+    {
+        return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+    }
+
+    internal static int JavaMajor(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathRooted(path) ||
+            !string.Equals(Path.GetFileName(path), "java.exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return 0;
+        var parent = Directory.GetParent(Path.GetDirectoryName(path));
+        if (parent == null) return 0;
+        var release = Path.Combine(parent.FullName, "release");
+        if (!File.Exists(release) || new FileInfo(release).Length > 65536) return 0;
+        string text = File.ReadAllText(release);
+        if (!Regex.IsMatch(text, @"(?mi)^OS_ARCH=""(?:x86_64|amd64)""\r?$")) return 0;
+        var match = Regex.Match(text, @"(?m)^JAVA_VERSION=""(?:1\.)?(\d+)");
+        int result;
+        return match.Success && int.TryParse(match.Groups[1].Value, out result) ? result : 0;
+    }
+
+    internal static string FindJava(int major = 0)
+    {
+        var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').ToList();
+        var home = Environment.GetEnvironmentVariable("JAVA_HOME");
+        if (!string.IsNullOrWhiteSpace(home)) paths.Insert(0, Path.Combine(home, "bin"));
+        foreach (var installation in LocalInstalls())
+        {
+            foreach (var component in new[] { "java-runtime-delta", "java-runtime-gamma", "java-runtime-epsilon",
+                "java-runtime-gamma-snapshot", "java-runtime-beta", "java-runtime-alpha", "jre-legacy", "Jre_21" })
+            {
+                paths.Add(Path.Combine(installation, "java", component, "bin"));
+                paths.Add(Path.Combine(installation, "runtime", component, "windows-x64", component, "bin"));
+            }
+        }
+        foreach (var vendor in new[] { "Eclipse Adoptium", "Java", "Microsoft", "Zulu" })
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), vendor);
+            try
+            {
+                if (Directory.Exists(folder))
+                    paths.AddRange(Directory.GetDirectories(folder).Select(dir => Path.Combine(dir, "bin")));
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+        }
+        foreach (var dir in paths)
+        {
+            try
+            {
+                var path = Path.Combine(dir.Trim('"'), "java.exe");
+                int actual = JavaMajor(path);
+                if (actual >= 8 && (major == 0 || major == actual)) return path;
+            }
+            catch (ArgumentException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+        }
+        return "";
+    }
+}

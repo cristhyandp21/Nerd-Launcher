@@ -1,0 +1,53 @@
+name: Windows build (unsigned)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Restore pinned SDK
+        shell: powershell
+        run: .\scripts\restore-dependencies.ps1
+      - name: Compile and test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Get-Content AssemblyInfo.cs -Raw
+          if ($source -notmatch 'AssemblyInformationalVersion\("([0-9]+\.[0-9]+\.[0-9]+)"\)') { throw 'Version metadata missing' }
+          $version = $Matches[1]
+          $out = Join-Path $PWD 'bin'
+          $exe = Join-Path $out "Nerd-Launcher-$version.exe"
+          .\build.ps1 -Output $exe -WebViewSdk (Join-Path $PWD 'dependencias\WebView2') -PackageDirectory $out
+          $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $out -Wait -PassThru
+          if ($test.ExitCode -ne 0) {
+            if (Test-Path (Join-Path $out 'nerd-self-test-error.txt')) { Get-Content (Join-Path $out 'nerd-self-test-error.txt') }
+            throw "Self-test failed: $($test.ExitCode)"
+          }
+          Get-FileHash -LiteralPath $exe -Algorithm SHA256
+          Get-FileHash -LiteralPath (Join-Path $out "Nerd-Launcher-$version.zip") -Algorithm SHA256
+      - name: Upload unsigned executable
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nerd-launcher-unsigned
+          path: bin/Nerd-Launcher-*.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload unsigned ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nerd-launcher-unsigned-zip
+          path: bin/Nerd-Launcher-*.zip
+          if-no-files-found: error
+          retention-days: 14

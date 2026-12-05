@@ -1,31 +1,44 @@
 # Nerd Launcher
 
-Nerd Launcher is an independent Minecraft: Java Edition launcher for Windows, developed by RN Team for the Rede Nerds community.
+Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team for the Rede Nerds community. Written in C# and Windows Forms; the original launcher source code is licensed under MIT.
 
-The project aims to simplify installing Minecraft and modpacks, keeping each instance's settings and saves separate, and switching between profiles without reconfiguring the game.
+[Download the latest public release](https://github.com/cristhyandp21/Nerd-Launcher/releases/latest) · [Build instructions](BUILD.md) · [Privacy policy](PRIVACY.md) · [Security](SECURITY.md) · [Code signing policy](CODE_SIGNING.md)
 
-## Project status
+## Current status
 
-Nerd Launcher is in active development. The first Windows test build is planned to use a local offline profile to validate the installation and launch flow. Microsoft sign-in is planned, and the request for access to Minecraft Java game services has been submitted.
+The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.28.1** with privacy and build-integrity improvements. The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
 
-The first executable will be released before the source code is published. The project is intended for an open-source release under the MIT License.
+Implemented:
+- Minecraft Vanilla installation, Java runtime selection and isolated game instances.
+- Microsoft browser sign-in using OAuth authorization code with PKCE, plus local offline profiles for local play. Microsoft authentication is needed for authenticated online play.
+- Modrinth search, release selection and .mrpack archive downloads (not full modpack installation).
+- Rede Nerds server directory, live status and news, with optional automatic network refreshes in the development build.
+- Account avatar and skin management, Windows notification-area menu and GitHub Releases update checks.
 
-## Roadmap
+Forge, NeoForge, Fabric and Quilt installation, automatic server modpack launch, CurseForge API integration and differential modpack updates are not implemented. The launcher does not distribute Minecraft game binaries or modpacks in its own ZIP.
 
-- **Vanilla Minecraft** — Install and launch supported Minecraft Java versions on Windows.
-- **Isolated instances** — Keep saves, mods, settings, and memory limits separate for each profile.
-- **Modpack discovery** — Browse public projects, check compatible versions and loaders, and resolve dependencies.
-- **Modpack installation** — Support Modrinth and CurseForge, subject to API access and authors' distribution settings.
-- **Microsoft sign-in** — Verify Minecraft ownership and retrieve the player's profile once access is approved.
+## Download and install
 
-## CurseForge distribution
+Windows x64, .NET Framework 4.8 or later, and the Microsoft Edge WebView2 Runtime for the portal integration are required. Extract the release ZIP into a folder writable by your user and run the EXE. No administrator privileges are required for normal use. See [installation and removal](INSTALL.md) and [release instructions](RELEASES.md).
 
-Nerd Launcher will use the official CurseForge API, subject to approval. The launcher will download files only when their authors permit third-party distribution. Where automatic downloads are unavailable, it will direct players to the official CurseForge project or file page.
+## Source and verification
 
-The CurseForge API key will be stored on the RN Team backend. It will stay out of the desktop executable and the public repository.
+See [BUILD.md](BUILD.md) for the pinned SDK, build commands, automated tests and CI artifacts. Build outputs are unsigned unless an approved signing process explicitly indicates otherwise.
 
-## About RN Team
+## Code signing policy
 
-Learn more about the [Rede Nerds community](https://redenerds.com.br).
+We intend to request free code signing through [SignPath.io](https://about.signpath.io/) and [SignPath Foundation](https://signpath.org/). The application is not yet approved, and no current release is signed by SignPath. See the [proposed code signing policy](CODE_SIGNING.md) for the release roles, verification and approval requirements.
 
-Nerd Launcher is an independent project and is not affiliated with or endorsed by Mojang Studios or Microsoft.
+## Privacy
+
+See [PRIVACY.md](PRIVACY.md). The development build asks before enabling optional automatic connections, including avatar lookup. The existing 0.28.0 release has automatic network features; see the version-specific notes in the policy.
+
+## Licenses and artwork
+
+The original project code is MIT; see [LICENSE](LICENSE). Third-party notices and the asset provenance review are documented in [THIRD_PARTY.md](THIRD_PARTY.md). Do not assume that the MIT grant covers third-party artwork or Minecraft trademarks.
+
+Nerd Launcher is not affiliated with or endorsed by Mojang Studios or Microsoft. Minecraft is a trademark of its respective owner.
+
+## Português (Brasil)
+
+Launcher independente da RN Team para Minecraft Java no Windows. Baixe a versão estável na seção Releases. O código em main está em desenvolvimento. Consulte as páginas de instalação, privacidade, segurança e assinatura antes de distribuir novos binários. O suporte completo a modpacks ainda está em desenvolvimento.
