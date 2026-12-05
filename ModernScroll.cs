@@ -10,7 +10,7 @@ internal sealed partial class Dashboard
     // or screenshot layer is used, so scrolling and entrance motion share one offset.
     private sealed class BufferedViewport : Panel
     {
-        private Control page;
+        internal const int EntranceDistance=18, EntranceDuration=240; private Control page;
         private int position, slideOffset;
         private bool updating;
         private readonly Timer motion = new Timer { Interval = 16 };
@@ -23,8 +23,8 @@ internal sealed partial class Dashboard
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
             Rail = new NerdScrollBar(this);
             motion.Tick += (s,e) => {
-                double p = Math.Min(1, watch.Elapsed.TotalMilliseconds / 340.0);
-                slideOffset = (int)Math.Round(36 * (1-p*p*(3-2*p)));
+                double p = Math.Min(1, watch.Elapsed.TotalMilliseconds / EntranceDuration);
+                slideOffset = (int)Math.Round(EntranceDistance * Math.Pow(1-p,3));
                 PlacePage();
                 if (p >= 1) { slideOffset = 0; motion.Stop(); PlacePage(); }
             };
@@ -38,13 +38,13 @@ internal sealed partial class Dashboard
             get { return new Point(0,-position); }
             set { ScrollTo(Math.Max(0,value.Y)); }
         }
-        internal void AttachPage(Control next, bool animate)
+        internal void AttachPage(Control next, bool animate,bool defer=false)
         {
             motion.Stop();
             if (page != null) page.SizeChanged -= PageSizeChanged;
             page = next;
             position = 0;
-            slideOffset = animate ? 36 : 0;
+            slideOffset = animate ? EntranceDistance : 0;
             next.Dock = DockStyle.None;
             next.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             next.MinimumSize = new Size(Math.Max(1,ClientSize.Width),0);
@@ -59,7 +59,11 @@ internal sealed partial class Dashboard
                 }
             }
             RefreshMetrics();
-            if (animate) { watch.Restart(); motion.Start(); }
+            if (animate&&!defer) BeginEntrance();
+        }
+        internal void BeginEntrance(){
+            if(slideOffset==0||page==null||page.IsDisposed)return;
+            watch.Restart();motion.Start();
         }
         private void PageSizeChanged(object sender, EventArgs e) { RefreshMetrics(); }
         protected override void OnSizeChanged(EventArgs e)
@@ -77,8 +81,8 @@ internal sealed partial class Dashboard
             if (page == null || page.IsDisposed) return;
             var target = new Point(0,slideOffset-position);
             if (page.Location != target) page.Location = target;
-            if (Rail != null) { /* The child window repaints its exposed region. */ }
-            if (Rail != null) Rail.Invalidate();
+            // Only the moved page and exposed area need repainting.
+            if (Rail != null && !motion.Enabled) Rail.Invalidate();
         }
         internal void RefreshMetrics()
         {
@@ -86,6 +90,16 @@ internal sealed partial class Dashboard
             updating = true;
             try { position = Math.Max(0, Math.Min(position,ScrollRange)); PlacePage(); }
             finally { updating = false; }
+        }
+        internal void FinishEntrance(){
+            if(!motion.Enabled&&slideOffset==0)return;
+            motion.Stop();slideOffset=0;PlacePage();
+        }
+        internal void RestoreScroll(int value){
+            position=Math.Max(0,Math.Min(ScrollRange,value));PlacePage();Rail.Invalidate();
+        }
+        protected override void OnVisibleChanged(EventArgs e){
+            base.OnVisibleChanged(e);if(!Visible)FinishEntrance();
         }
         internal void ScrollTo(int value)
         {

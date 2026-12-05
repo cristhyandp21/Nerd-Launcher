@@ -98,7 +98,7 @@ internal sealed partial class Dashboard
     private sealed class AccentButton : Button
     {
         internal Image Cover; internal Image Avatar; internal bool ContainCover;
-        internal string Caption, Glyph;
+        internal string Caption, Glyph; internal int HistoryArrow;
         private readonly Timer animation = new Timer { Interval = 16 };
         private readonly Stopwatch watch = new Stopwatch();
         private bool over, down;
@@ -170,7 +170,7 @@ internal sealed partial class Dashboard
             g.SmoothingMode = SmoothingMode.AntiAlias;
             PaintUnderButton(g);
             int inset = 0;
-            var box = Rectangle.Inflate(new Rectangle(1, 1, Width - 3, Height - 3), -inset, -inset);
+            var box = Rectangle.Inflate(new Rectangle(1, 1, Width - (HistoryArrow==0?3:2), Height - (HistoryArrow==0?3:2)), -inset, -inset);
             using (var shape = Rounded(box, Cover == null ? 10 : 14))
             {
                 Color baseColor = Glyph == null ? Surface : Nav;
@@ -231,6 +231,19 @@ internal sealed partial class Dashboard
         {
             var align = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             Color color = Enabled ? Ink : Muted;
+            if (HistoryArrow!=0){
+                // Use geometric strokes instead of font glyph metrics. Both arrows
+                // have identical bounds and share the exact center of the button.
+                float cx=(Width-1)*.5f,cy=(Height-1)*.5f;
+                float unit=Math.Min(Width,Height)/40f;
+                float dx=8f*unit,head=5f*unit,dir=HistoryArrow;
+                using(var pen=new Pen(Enabled?Mix(Ink,Blue,amount*.65f):Muted,1.8f*unit)){
+                    pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
+                    g.DrawLine(pen,cx-dir*dx,cy,cx+dir*dx,cy);
+                    g.DrawLines(pen,new[]{new PointF(cx+dir*(dx-head),cy-head),new PointF(cx+dir*dx,cy),new PointF(cx+dir*(dx-head),cy+head)});
+                }
+                return;
+            }
             if (Avatar != null) {
                 int size=32;
                 var bounds=new Rectangle(box.X+9,box.Y+(box.Height-size)/2,size,size);

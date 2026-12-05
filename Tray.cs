@@ -113,7 +113,7 @@ internal sealed partial class Dashboard
         changingTray=true;
         try{
             CloseQuickSearch();
-            minimizeQueued=false; resizeDelay.Stop(); windowMotion.Stop();fadingOut=false;
+            minimizeQueued=false; resizeDelay.Stop(); windowMotion.Stop();viewport.FinishEntrance();fadingOut=false;
             if(WindowState!=FormWindowState.Minimized)restoreState=WindowState;
             inTray=true;tray.Visible=!testing;UpdateTrayMenu();
             // Hide the existing HWND; changing ShowInTaskbar recreates the HWND

@@ -33,7 +33,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); test.TestNavigationMotion(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -154,11 +154,13 @@ internal sealed partial class Dashboard : Form
         InitHistory(header); Action arrangeHeader=()=>{
             int w=header.ClientSize.Width;
             int accountWidth=Math.Min(232,Math.Max(168,w/4));
-            user.Bounds=new Rectangle(Math.Max(0,w-24-accountWidth),16,accountWidth,40);
+            const int buttonSize=40, gap=10;
+            int top=Math.Max(0,(header.ClientSize.Height-buttonSize)/2);
+            user.Bounds=new Rectangle(Math.Max(0,w-24-accountWidth),top,accountWidth,buttonSize);
             int x=24;
-            if(HistoryTarget(-1)>=0){backPage.Bounds=new Rectangle(x,16,36,40);x+=44;}
-            if(HistoryTarget(1)>=0){forwardPage.Bounds=new Rectangle(x,16,36,40);x+=44;}
-            searchRow.Bounds=new Rectangle(x,16,Math.Max(1,user.Left-x-16),40);
+            if(HistoryTarget(-1)>=0){backPage.Bounds=new Rectangle(x,top,buttonSize,buttonSize);x+=buttonSize+gap;}
+            if(HistoryTarget(1)>=0){forwardPage.Bounds=new Rectangle(x,top,buttonSize,buttonSize);x+=buttonSize+gap;}
+            searchRow.Bounds=new Rectangle(x,top,Math.Max(1,user.Left-x-16),buttonSize);
             headerSearch.Width=Math.Min(552,Math.Max(180,searchRow.ClientSize.Width));
         };
         arrangeNavigation=()=>{arrangeHeader();PositionResults();}; header.SizeChanged+=(sender,e)=>arrangeNavigation();
@@ -256,13 +258,13 @@ internal sealed partial class Dashboard : Form
         Go("Conta");
         var animated = viewport.Controls[0];
         viewport.AttachPage(animated,true);
-        if (!viewport.Animating || animated.Top != 36)
+        if (!viewport.Animating || animated.Top != BufferedViewport.EntranceDistance)
             throw new InvalidOperationException("A animação de entrada não iniciou.");
         var motionWait = Stopwatch.StartNew();
         bool intermediate = false;
         while (viewport.Animating && motionWait.ElapsedMilliseconds < 1600) {
             Application.DoEvents();
-            if (animated.Top > 0 && animated.Top < 36) intermediate = true;
+            if (animated.Top > 0 && animated.Top < BufferedViewport.EntranceDistance) intermediate = true;
             Thread.Sleep(16);
         }
         if (!intermediate || viewport.Animating || animated.Top != 0)
@@ -332,9 +334,14 @@ internal sealed partial class Dashboard : Form
 
     }
 
+    private bool testPageMotion;
+    private bool ShouldAnimatePage(string page){
+        return (!testing||testPageMotion)&&MotionEnabled&&current!=page&&Visible&&viewport.IsHandleCreated&&viewport.Controls.Count==1&&
+            !inTray&&!changingTray&&!minimizeQueued&&!exiting&&!fadingOut&&WindowState!=FormWindowState.Minimized&&popups.Count==0;
+    }
     internal void Go(string page)
     {
-        if(current!=page)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; RecordNavigation(page); bool animate = false; // Build off-screen.
+        if(current!=page)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; bool animate=ShouldAnimatePage(page); RecordNavigation(page); viewport.FinishEntrance(); // Build off-screen.
         // controls; never render page screenshots over live WinForms controls.
         var body = Column();
         body.Dock = DockStyle.Top;
@@ -363,7 +370,7 @@ internal sealed partial class Dashboard : Form
         viewport.SuspendLayout();
         try {
             var previous = viewport.Controls.Cast<Control>().ToArray();
-            viewport.Controls.Add(body); viewport.AttachPage(body, animate);
+            viewport.Controls.Add(body); viewport.AttachPage(body, animate,true);
             foreach (Control old in previous) old.Dispose();
             if (!animate) viewport.AutoScrollPosition = Point.Empty;
         }
@@ -374,6 +381,7 @@ internal sealed partial class Dashboard : Form
                 RedrawWindow(viewport.Handle, IntPtr.Zero, IntPtr.Zero, 0x0181);
             }
         }
+        if(animate)viewport.BeginEntrance();
     }
 
 

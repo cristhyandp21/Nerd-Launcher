@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -20,18 +20,26 @@ internal sealed partial class Dashboard
     private ToolTip historyTips;
     private void InitHistory(Panel header)
     {
-        backPage=Btn("←",()=>TravelHistory(-1));
-        forwardPage=Btn("→",()=>TravelHistory(1));
+        backPage=CreateHistoryButton(-1);
+        forwardPage=CreateHistoryButton(1);
         backPage.AccessibleName="Voltar página";
         forwardPage.AccessibleName="Avançar página";
         foreach(var button in new[]{backPage,forwardPage}){
-            button.Size=new Size(36,40);button.Font=new Font("Segoe UI",15,FontStyle.Regular);
+            button.Size=new Size(40,40);
             button.Visible=false;button.Margin=Padding.Empty;header.Controls.Add(button);
         }
         historyTips=new ToolTip{InitialDelay=350,AutoPopDelay=4500};
         historyTips.SetToolTip(backPage,"Voltar (Alt + ← / botão lateral do mouse)");
         historyTips.SetToolTip(forwardPage,"Avançar (Alt + → / botão lateral do mouse)");
         historyMouse=new NavigationMouse(this);Application.AddMessageFilter(historyMouse);
+    }
+    private Button CreateHistoryButton(int direction){
+        var button=(AccentButton)Btn("",()=>TravelHistory(direction));
+        button.HistoryArrow=direction;
+        button.AutoSize=false;button.Size=new Size(40,40);
+        button.Padding=Padding.Empty;button.Margin=Padding.Empty;
+        button.TextAlign=ContentAlignment.MiddleCenter;
+        return button;
     }
     private void DisposeHistory(){
         if(historyMouse!=null){Application.RemoveMessageFilter(historyMouse);historyMouse=null;}
@@ -68,7 +76,7 @@ internal sealed partial class Dashboard
         travelingHistory=true;historyIndex=target;
         try{
             Go(pageHistory[target].Page);
-            viewport.ScrollTo(pageHistory[target].Scroll);
+            viewport.RestoreScroll(pageHistory[target].Scroll);
         }catch{historyIndex=previous;throw;}
         finally{travelingHistory=false;UpdateHistoryButtons();}
         return true;
@@ -115,6 +123,62 @@ internal sealed partial class Dashboard
         using(var image=new Bitmap(Width,Height)){
             DrawToBitmap(image,new Rectangle(0,0,image.Width,image.Height));
             image.Save("nerd-navigation-preview.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
+
+    private void AssertArrowGeometry(Button button){
+        if(button.Width!=40||button.Height!=40||button.Parent==null||
+            button.Top!=(button.Parent.ClientSize.Height-40)/2||
+            button.Top!=user.Top||button.Top!=headerSearch.Parent.Top)
+            throw new InvalidOperationException("Botões de navegação desalinhados.");
+        using(var image=new Bitmap(button.Width,button.Height)){
+            button.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
+            int left=40,right=-1,top=40,bottom=-1;
+            for(int y=8;y<32;y++)for(int x=8;x<32;x++){
+                var c=image.GetPixel(x,y);
+                if(c.R>115&&c.G>155&&c.B>190){
+                    left=Math.Min(left,x);right=Math.Max(right,x);top=Math.Min(top,y);bottom=Math.Max(bottom,y);
+                }
+            }
+            if(right-left<14||bottom-top<8||Math.Abs(left+right-39)>1||Math.Abs(top+bottom-39)>1)
+                throw new InvalidOperationException("Seta fora do centro: "+left+","+top+","+right+","+bottom);
+            image.Save(button==backPage?"nerd-back-arrow-preview.png":"nerd-forward-arrow-preview.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
+    internal void TestNavigationMotion(){
+        Go("Início");Go("Instâncias");Go("Conta");TravelHistory(-1);
+        Application.DoEvents();
+        AssertArrowGeometry(backPage);AssertArrowGeometry(forwardPage);
+        if(forwardPage.Left-backPage.Right!=10)throw new InvalidOperationException("Espaçamento das setas inválido.");
+        if(!MotionEnabled)return;
+        testPageMotion=true;
+        try{
+            Go("Configurações");
+            if(!viewport.Animating||viewport.Controls[0].Top!=BufferedViewport.EntranceDistance)
+                throw new InvalidOperationException("A navegação não iniciou a transição.");
+            var watch=System.Diagnostics.Stopwatch.StartNew();bool intermediate=false;
+            while(viewport.Animating&&watch.ElapsedMilliseconds<1500){
+                Application.DoEvents();
+                int y=viewport.Controls[0].Top;
+                if(y>0&&y<BufferedViewport.EntranceDistance)intermediate=true;
+                System.Threading.Thread.Sleep(12);
+            }
+            if(!intermediate||viewport.Animating||viewport.Controls[0].Top!=0)
+                throw new InvalidOperationException("Transição real não concluiu.");
+            Go("Configurações");
+            if(viewport.Animating)throw new InvalidOperationException("Atualização da mesma página animada.");
+            Go("Servidores");Go("Conta");
+            if(!viewport.Animating||viewport.Controls.Count!=1)throw new InvalidOperationException("Navegação rápida inválida.");
+            if(!TravelHistory(-1)||!viewport.Animating||current!="Servidores")throw new InvalidOperationException("Histórico cancelou a transição.");
+            viewport.ScrollTo(0);
+            if(viewport.Animating||viewport.Controls[0].Top!=0)throw new InvalidOperationException("Rolagem não interrompeu a animação.");
+            Go("Início");viewport.FinishEntrance();
+            if(viewport.Animating||viewport.Controls.Count!=1)throw new InvalidOperationException("Cancelamento inválido.");
+        }finally{testPageMotion=false;viewport.FinishEntrance();}
+        Go("Conta");TravelHistory(-1);Application.DoEvents();
+        using(var image=new Bitmap(Width,Height)){
+            DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
+            image.Save("nerd-navigation-aligned-preview.png",System.Drawing.Imaging.ImageFormat.Png);
         }
     }
 }
