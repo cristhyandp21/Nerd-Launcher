@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.IO;
+using System.Drawing;
 using System.Net;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -63,6 +64,44 @@ internal sealed partial class Dashboard
     private string updateStatus="Nenhuma verificação realizada.";
     private Label updateLabel,updateHomeLabel;
     private Button updateCheck,updateHomeButton,installSignedUpdate;
+    private Panel updateNotice;
+    private void HideUpdateNotice(){
+        if(updateNotice==null)return;
+        var notice=updateNotice;updateNotice=null;Controls.Remove(notice);notice.Dispose();
+    }
+    private void ShowUpdateNotice(string version){
+        HideUpdateNotice();
+        if(!Visible||inTray||exiting||Disposing||IsDisposed)return;
+        var notice=new Panel{Size=new Size(370,158),BackColor=Surface,BorderStyle=BorderStyle.FixedSingle,Anchor=AnchorStyles.Bottom|AnchorStyles.Right};
+        notice.Location=new Point(Math.Max(0,ClientSize.Width-notice.Width-18),Math.Max(0,ClientSize.Height-notice.Height-18));
+        var heading=new Label{Text="Atualização disponível!",Font=new Font("Segoe UI",13,FontStyle.Bold),ForeColor=Ink,AutoSize=true,Location=new Point(14,12)};
+        var detail=new Label{Text="Nerd Launcher "+version+" está disponível.\nPacote autenticado pela RN Team.",Font=new Font("Segoe UI",10),ForeColor=Muted,Location=new Point(14,46),Size=new Size(338,44)};
+        var install=Btn("Atualizar agora",()=>{
+            if(busy||signingIn||checkingUpdate||applyingUpdate){
+                PopupMessage(this,"Há uma atividade em andamento. Tente atualizar quando ela terminar.","Atualização pendente");
+                return;
+            }
+            if(signedUpdate==null||!UpdateSignature.InstallationEnabled)return;
+            HideUpdateNotice();Go("Configurações");InstallSignedUpdate();
+        },true);
+        install.SetBounds(14,101,166,40);
+        var later=Btn("Mais tarde",HideUpdateNotice);later.SetBounds(188,101,166,40);
+        notice.Controls.AddRange(new Control[]{heading,detail,install,later});updateNotice=notice;Controls.Add(notice);notice.BringToFront();
+    }
+    internal void TestUpdateNotice(){
+        ShowUpdateNotice("99.0.0");
+        if(updateNotice==null||updateNotice.Parent!=this||updateNotice.Controls.Count!=4)throw new InvalidOperationException("Update notice missing.");
+        var first=updateNotice;
+        ShowUpdateNotice("99.0.1");
+        if(!first.IsDisposed||updateNotice==null)throw new InvalidOperationException("Duplicate notice.");
+        if(updateNotice.Right!=ClientSize.Width-18||updateNotice.Bottom!=ClientSize.Height-18)
+            throw new InvalidOperationException("Notice placement failed.");
+        ((Button)updateNotice.Controls[3]).PerformClick();
+        if(updateNotice!=null)throw new InvalidOperationException("Notice dismissal failed.");
+        ShowUpdateNotice("99.0.2");MinimizeToTray();
+        if(updateNotice!=null)throw new InvalidOperationException("Notice remained in tray.");
+        RestoreTray();
+    }
     private void RefreshUpdateUi()
     {
         if(updateLabel!=null&&!updateLabel.IsDisposed)updateLabel.Text=updateStatus;
@@ -72,8 +111,8 @@ internal sealed partial class Dashboard
     }
     private async void CheckLauncherUpdate(bool manual)
     {
-        if(testing||checkingUpdate||applyingUpdate||IsDisposed||!manual&&(!PrivacyAccepted||!data.AutoUpdateCheck))return;
-        checkingUpdate=true;signedUpdate=null;updateStatus="Verificando atualizações…";RefreshUpdateUi();
+        if(testing||checkingUpdate||applyingUpdate||IsDisposed||Disposing||exiting||!PrivacyAccepted)return;
+        HideUpdateNotice();checkingUpdate=true;signedUpdate=null;updateStatus="Verificando atualizações…";RefreshUpdateUi();
         try{
             updateRelease=await Task.Run(()=>LauncherUpdates.Check());
                         if(updateRelease==null)updateStatus="Nenhuma release mais recente disponível.";
@@ -84,7 +123,7 @@ internal sealed partial class Dashboard
                 updateStatus="Versão "+release.Version.ToString(3)+" autenticada pelo editor.";
             }
         }catch(Exception ex){updateRelease=null;updateStatus=ErrorText(ex);}
-        finally{checkingUpdate=false;if(!IsDisposed){RefreshUpdateUi();if(manual&&current!="Configurações")Go("Configurações");}}
+        finally{checkingUpdate=false;if(!IsDisposed&&!Disposing&&!exiting){RefreshUpdateUi();if(manual&&current!="Configurações")Go("Configurações");if(signedUpdate!=null&&UpdateSignature.InstallationEnabled)ShowUpdateNotice(updateRelease.Version.ToString(3));}}
     }
     private async void InstallSignedUpdate(){
         if(!UpdateSignature.InstallationEnabled||signedUpdate==null||busy||signingIn||checkingUpdate||applyingUpdate||testing)return;
@@ -104,8 +143,7 @@ internal sealed partial class Dashboard
         card.Controls.Add(LabelText("Versão instalada: "+LauncherUpdates.Current.ToString(3)+" · GitHub Releases",11,Muted));
         card.Controls.Add(LabelText(LauncherUpdates.TrustNotice,11,Muted,false,card.Width-40));
         updateLabel=LabelText(updateStatus,11,Blue,false,card.Width-40);card.Controls.Add(updateLabel);
-        var auto=new CheckBox{Text="Verificar automaticamente ao abrir",AutoSize=true,ForeColor=Ink,BackColor=Surface,Checked=data.AutoUpdateCheck,FlatStyle=FlatStyle.Flat};
-        auto.CheckedChanged+=(s,e)=>{bool old=data.AutoUpdateCheck;data.AutoUpdateCheck=auto.Checked;try{PersistTrayPreferences();}catch{data.AutoUpdateCheck=old;updateLabel.Text="Não foi possível salvar a preferência.";}};card.Controls.Add(auto);
+        card.Controls.Add(LabelText("Verificação automática ao abrir ou restaurar o launcher.",10,Muted));
         updateCheck=Btn("Verificar versões",()=>CheckLauncherUpdate(true));updateCheck.Width=210;card.Controls.Add(updateCheck);
         installSignedUpdate=Btn("Instalar atualização assinada",InstallSignedUpdate,true);card.Controls.Add(installSignedUpdate);card.Controls.Add(Btn("Consultar releases oficiais",()=>OpenUrl(LauncherUpdates.Repo+"/releases")));
         body.Controls.Add(card);RefreshUpdateUi();

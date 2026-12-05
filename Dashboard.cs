@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -38,7 +38,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test(); Vanilla.TestSecurePaths(); Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache(); MicrosoftAuth.TestCallback();InstanceActivation.Test(); PortalSdk.TestSecurity();PortalImages.Test();Dashboard.TestPrivacyRevision(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); test.TestNavigationMotion(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); test.TestUpdateNotice(); LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test(); Vanilla.TestSecurePaths(); Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache(); MicrosoftAuth.TestCallback();InstanceActivation.Test(); PortalSdk.TestSecurity();PortalImages.Test();Dashboard.TestPrivacyRevision(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); test.TestNavigationMotion(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -200,7 +200,7 @@ internal sealed partial class Dashboard : Form
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
                 Go(current);
-            StartNetwork(); if(PrivacyAccepted&&data.AutoUpdateCheck)CheckLauncherUpdate(false); Opacity = 1;
+            StartNetwork(); CheckLauncherUpdate(false); Opacity = 1;
         };
         viewport.ClientSizeChanged += (sender,e) => QueueResponsiveLayout();
         ClientSizeChanged += (sender,e) => QueueResponsiveLayout();

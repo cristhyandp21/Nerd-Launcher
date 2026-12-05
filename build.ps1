@@ -1,6 +1,6 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
-    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.32.9.exe'),
+    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.32.10.exe'),
     [string]$WebViewSdk = (Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.2903.40'),
     [string]$PackageDirectory = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory), [switch]$CompileOnly
 )

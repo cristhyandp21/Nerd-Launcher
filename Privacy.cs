@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -12,7 +12,7 @@ internal sealed partial class Dashboard
             var close=Btn("Fechar",()=>window.Close());close.Dock=DockStyle.Bottom;close.Height=42;window.Controls.Add(content);window.Controls.Add(close);window.ShowDialog(owner);
         }
     }
-    private const int RequiredPrivacyRevision=2;
+    private const int RequiredPrivacyRevision=3;
     private static bool AcceptedPrivacy(Preferences prefs){return prefs!=null&&prefs.PrivacyAcknowledged&&prefs.PrivacyRevision==RequiredPrivacyRevision;}
     private bool PrivacyAccepted {get{return AcceptedPrivacy(data);}}
     internal static void TestPrivacyRevision(){
@@ -32,18 +32,18 @@ internal sealed partial class Dashboard
         using(var dialog=Dialog("Privacidade e conexões",fields)){
             dialog.ClientSize=new Size(640,500);
             fields.Controls.Add(LabelText("Aceite obrigatório da política de privacidade",15,Ink,true,520));
-            fields.Controls.Add(LabelText("Ao abrir Início ou Servidores, o launcher consulta o portal oficial e os endereços Minecraft exibidos para atualizar notícias, imagens e status. Enquanto a página está aberta, uma leitura incompleta pode ser repetida. Esses serviços podem registrar seu IP e dados de conexão. Login e downloads solicitados usam os serviços oficiais. Consultas periódicas, avatares e atualização automática continuam opcionais.",11,Muted,false,520));
+            fields.Controls.Add(LabelText("Ao abrir Início ou Servidores, o launcher consulta o portal oficial e os endereços Minecraft exibidos para atualizar notícias, imagens e status. Enquanto a página está aberta, uma leitura incompleta pode ser repetida. Esses serviços podem registrar seu IP e dados de conexão. Login e downloads solicitados usam os serviços oficiais. Consultas periódicas e avatares continuam opcionais. Ao abrir ou restaurar o launcher, uma consulta de atualização ao GitHub é realizada.",11,Muted,false,520));
             var network=PrivacyCheck("Atualizar periodicamente catálogo, servidores e modpacks",data.BackgroundNetwork);
             var avatars=PrivacyCheck("Consultar meu avatar automaticamente (nick ou UUID)",data.AllowAvatarLookup);
-            var updates=PrivacyCheck("Verificar novas versões do launcher ao abrir",data.AutoUpdateCheck);
-            fields.Controls.Add(network);fields.Controls.Add(avatars);fields.Controls.Add(updates);
+
+            fields.Controls.Add(network);fields.Controls.Add(avatars);
             fields.Controls.Add(Btn("Ler política de privacidade",()=>ShowPrivacyPolicy(dialog)));
             var accept=PrivacyCheck("Li e aceito a política de privacidade para utilizar o launcher.",false);
             fields.Controls.Add(accept);
             var proceed=Btn("Aceitar e continuar",()=>{
                 if(!accept.Checked)return;
                 bool oldNetwork=data.BackgroundNetwork,oldAvatars=data.AllowAvatarLookup,oldUpdates=data.AutoUpdateCheck,oldAck=data.PrivacyAcknowledged;int oldRevision=data.PrivacyRevision;
-                data.BackgroundNetwork=network.Checked;data.AllowAvatarLookup=avatars.Checked;data.AutoUpdateCheck=updates.Checked;data.PrivacyAcknowledged=true;data.PrivacyRevision=RequiredPrivacyRevision;
+                data.BackgroundNetwork=network.Checked;data.AllowAvatarLookup=avatars.Checked;data.AutoUpdateCheck=true;data.PrivacyAcknowledged=true;data.PrivacyRevision=RequiredPrivacyRevision;
                 try{PersistTrayPreferences();dialog.DialogResult=DialogResult.OK;}
                 catch(Exception ex){data.PrivacyAcknowledged=oldAck;data.PrivacyRevision=oldRevision;data.BackgroundNetwork=oldNetwork;data.AllowAvatarLookup=oldAvatars;data.AutoUpdateCheck=oldUpdates;PopupMessage(dialog,ErrorText(ex));}
             },true);proceed.Width=200;
@@ -52,7 +52,7 @@ internal sealed partial class Dashboard
             if(dialog.ShowDialog(this)!=DialogResult.OK)return false;
         }
         avatarKey=null;RefreshAvatar();
-        if(Visible){StartNetwork();if(data.AutoUpdateCheck)CheckLauncherUpdate(false);}
+        if(Visible){StartNetwork();CheckLauncherUpdate(false);}
         return true;
     }
     private static CheckBox PrivacyCheck(string text,bool value)
@@ -63,7 +63,7 @@ internal sealed partial class Dashboard
     {
         var card=Card(Math.Min(760,WidthForPage));
         card.Controls.Add(LabelText("Privacidade",15,Ink,true));
-        card.Controls.Add(LabelText("Abrir Início ou Servidores consulta o catálogo e o status. A atualização periódica, avatares e verificações de versão são opcionais.",10,Muted,false,card.Width-40));
+        card.Controls.Add(LabelText("Abrir Início ou Servidores consulta o catálogo e o status. A atualização periódica e avatares são opcionais. A consulta de versão ocorre ao abrir ou restaurar o launcher.",10,Muted,false,card.Width-40));
         var network=PrivacyCheck("Atualizar catálogo, servidores e modpacks periodicamente",data.BackgroundNetwork);
         var avatars=PrivacyCheck("Consultar avatar automaticamente (nick ou UUID)",data.AllowAvatarLookup);
         card.Controls.Add(network);card.Controls.Add(avatars);

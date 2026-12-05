@@ -1,4 +1,4 @@
-﻿# Nerd Launcher
+# Nerd Launcher
 
 Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team for the Rede Nerds community. Written in C# and Windows Forms; the original launcher source code is licensed under MIT.
 
@@ -6,7 +6,7 @@ Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team 
 
 ## Current status
 
-The public stable release is **0.28.0**, which is unsigned. This local review candidate **0.32.9** is under a security distribution hold; see [Security & Trust](SECURITY_0.32.9.md). It builds on development code with privacy, build-integrity improvements, mod loaders, Modrinth modpacks, per-instance mod/resource management and redesigned dark-theme selection controls. See [interface fixes](UI_RENDERING.md) and [navigation and server cards](NAVIGATION_AND_SERVERS.md). The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
+The latest published signed-update release is **0.32.9**. The **0.32.10** test candidate adds mandatory release checks at opening/restoring after acceptance of privacy revision 3 and an in-app update notice for authenticated packages. Independent security review and Authenticode remain pending. See [security notes](SECURITY_0.32.10.md) and [release signing](RELEASE_SIGNING.md). The historical 0.28.0 release predates publication of the source; its tag is not a verified build provenance reference.
 
 Implemented:
 - Minecraft Vanilla installation, Java runtime selection and isolated game instances.

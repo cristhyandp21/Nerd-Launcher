@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -112,7 +112,7 @@ internal sealed partial class Dashboard
         if(inTray||exiting||tray==null)return;
         changingTray=true;
         try{
-            CloseQuickSearch();
+            CloseQuickSearch(); HideUpdateNotice();
             minimizeQueued=false; resizeDelay.Stop(); windowMotion.Stop();viewport.FinishEntrance();fadingOut=false;
             if(WindowState!=FormWindowState.Minimized)restoreState=WindowState;
             inTray=true;tray.Visible=!testing;UpdateTrayMenu();
@@ -133,7 +133,7 @@ internal sealed partial class Dashboard
         return timer;
     }
 
-    private void RestoreTray()
+    private void RestoreTray(bool checkUpdates=true)
     {
         if(exiting||IsDisposed||Disposing)return;minimizeQueued=false;
         changingTray=true;
@@ -147,6 +147,7 @@ internal sealed partial class Dashboard
             if(!testing){BringToFront();Activate();}
         }finally{changingTray=false;}
         UpdateTrayMenu();
+        if(checkUpdates)CheckLauncherUpdate(false);
     }
 
     private void PlayLastFromTray()
@@ -159,7 +160,7 @@ internal sealed partial class Dashboard
     private void ExitFromTray()
     {
         if(exiting)return;
-        RestoreTray();
+        RestoreTray(false);
         if(popups.Count>0){Activate();return;}
         if(ExitBlocked){
             PopupMessage(this,"Há uma operação ou jogo em andamento. Aguarde a conclusão antes de encerrar o launcher.","Launcher em atividade");
