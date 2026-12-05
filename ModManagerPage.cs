@@ -19,17 +19,17 @@ internal sealed partial class Dashboard
             fields.Controls.Add(LabelText("Minecraft "+instance.GameVersion+" · "+Vanilla.LoaderName(instance.Loader)+" "+instance.LoaderVersion,11,Blue,false,600));
             fields.Controls.Add(LabelText("Mods executam código de terceiros. Para verificar compatibilidade, o launcher consulta hashes dos JARs no Modrinth. Remoções e substituições preservam backups.",10,Muted,false,600));
             var inventoryTitle=LabelText("Mods instalados",14,Ink,true);fields.Controls.Add(inventoryTitle);
-            var inventory=new StyledComboBox{Width=600,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink};
+            var inventory=new StyledComboBox{Width=600,BackColor=Surface,ForeColor=Ink};
             fields.Controls.Add(inventory);
             var modState=LabelText("",10,Muted,false,600);fields.Controls.Add(modState);
             var toggle=Btn("Ativar / desativar",null);var remove=Btn("Remover",null);var update=Btn("Ver atualizações",null);
             fields.Controls.Add(Row(toggle,remove,update));
             fields.Controls.Add(LabelText("Buscar no Modrinth",14,Ink,true));
             var term=Input(360,100);var search=Btn("Buscar",null,true);fields.Controls.Add(Row(term,search));
-            var results=new StyledComboBox{Width=600,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink};
+            var results=new StyledComboBox{Width=600,BackColor=Surface,ForeColor=Ink};
             Field(fields,"Projeto",results);
             var detail=LabelText("",10,Muted,false,600);fields.Controls.Add(detail);
-            var versions=new StyledComboBox{Width=600,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink};
+            var versions=new StyledComboBox{Width=600,BackColor=Surface,ForeColor=Ink};
             Field(fields,"Versão compatível",versions);
             var status=LabelText("Busque um mod ou selecione um instalado.",10,Blue,false,600);fields.Controls.Add(status);
             var bar=new NerdProgress(600);bar.Visible=false;fields.Controls.Add(bar);
@@ -131,7 +131,7 @@ internal sealed partial class Dashboard
                         timer.Stop();
                         try{
                             if(popups.Count!=1)throw new InvalidOperationException("Gerenciador não abriu.");
-                            var layer=Controls[0];var combos=Descendants(layer).OfType<ComboBox>().ToArray();
+                            var layer=Controls[0];var combos=Descendants(layer).OfType<StyledComboBox>().ToArray();
                             if(visual){
                                 if(!combos.Any(c=>c.Items.Count==2&&c.Items[0].ToString()=="Resource packs"))throw new InvalidOperationException("Categorias de recursos ausentes.");
                             }else{

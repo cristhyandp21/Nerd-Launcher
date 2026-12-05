@@ -127,7 +127,7 @@ internal sealed partial class Dashboard
         preview.SetSkin(selectedSkin,slimSkin);preview.Walk(walkSkin);
         var options=Column();options.MaximumSize=new Size(Math.Min(350,inner-8),0);
         options.Controls.Add(LabelText(skinLabel??"Nenhuma skin selecionada",13,Ink,true,Math.Min(320,inner-16)));
-        var model=new StyledComboBox{Width=220,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink,Enabled=enabled};
+        var model=new StyledComboBox{Width=220,BackColor=Surface,ForeColor=Ink,Enabled=enabled};
         model.Items.AddRange(new object[]{"Steve · clássico","Alex · braços finos"});model.SelectedIndex=slimSkin?1:0;
         model.SelectedIndexChanged+=(s,e)=>{slimSkin=model.SelectedIndex==1;preview.SetModel(slimSkin);};
         Field(options,"Modelo do personagem",model);
@@ -151,7 +151,7 @@ internal sealed partial class Dashboard
         try{entries=Library();}catch(Exception){entries=new SavedSkin[0];library.Controls.Add(LabelText("Não foi possível ler a biblioteca."));}
         if(entries.Length==0)library.Controls.Add(LabelText("Nenhuma skin salva."));
         else{
-            var list=new StyledComboBox{Width=Math.Min(480,inner-8),DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink};
+            var list=new StyledComboBox{Width=Math.Min(480,inner-8),BackColor=Surface,ForeColor=Ink};
             list.Items.AddRange(entries);list.SelectedIndex=0;list.Enabled=enabled;library.Controls.Add(list);
             var load=Btn("Visualizar skin",()=>{
                 if(!CanManageSkins||busy||signingIn)return;var entry=list.SelectedItem as SavedSkin;if(entry==null)return;

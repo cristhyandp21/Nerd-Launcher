@@ -223,7 +223,7 @@ internal sealed partial class Dashboard
         var card=Card(Math.Min(760,WidthForPage));
         card.Controls.Add(LabelText("Comportamento do launcher",15,Ink,true));
         card.Controls.Add(LabelText("Ao fechar a janela",10,Muted));
-        var options=new StyledComboBox{Width=320,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink};
+        var options=new StyledComboBox{Width=320,BackColor=Surface,ForeColor=Ink};
         options.Items.AddRange(new object[]{"Sempre perguntar","Manter em segundo plano","Fechar completamente"});
         options.SelectedIndex=data.CloseBehavior=="background"?1:data.CloseBehavior=="exit"?2:0;
         card.Controls.Add(options);

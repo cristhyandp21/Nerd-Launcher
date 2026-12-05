@@ -92,12 +92,12 @@ internal sealed partial class Dashboard
         internal bool HandleKey(Keys keys)
         {
             if (keys==Keys.Escape) {
-                var combo=Descendants(fields).OfType<ComboBox>().FirstOrDefault(c=>c.DroppedDown);
+                var combo=Descendants(fields).OfType<StyledComboBox>().FirstOrDefault(c=>c.DroppedDown);
                 if (combo!=null) { combo.DroppedDown=false; return true; }
                 Close(); return true;
             }
             if (keys==Keys.Enter && AcceptButton!=null && AcceptButton.Enabled) {
-                if (Descendants(fields).OfType<ComboBox>().Any(c=>c.DroppedDown)) return false;
+                if (Descendants(fields).OfType<StyledComboBox>().Any(c=>c.DroppedDown)) return false;
                 var focused=Descendants(fields).FirstOrDefault(c=>c.Focused);
                 if (focused is ButtonBase) return false;
                 AcceptButton.PerformClick(); return true;
@@ -160,15 +160,6 @@ internal sealed partial class Dashboard
                 layout();
                 var initial=Descendants(fields).FirstOrDefault(c=>c is TextBoxBase && c.CanFocus);
                 if(initial!=null)initial.Focus(); else if(AcceptButton!=null && AcceptButton.CanFocus)AcceptButton.Focus(); else close.Focus();
-                if(MotionEnabled && !host.testing) {
-                    var start=card.Location; var watch=Stopwatch.StartNew();
-                    while(!closed && watch.ElapsedMilliseconds<180 && !host.IsDisposed) {
-                        double t=Math.Min(1,watch.Elapsed.TotalMilliseconds/180.0);
-                        card.Location=new Point(start.X,start.Y+(int)Math.Round(18*Math.Pow(1-t,3)));
-                        Application.DoEvents(); System.Threading.Thread.Sleep(12);
-                    }
-                    if(!card.IsDisposed)card.Location=start;
-                }
                 if(!closed && Shown!=null)Shown(this,EventArgs.Empty);
                 while(!closed && !host.IsDisposed) { Application.DoEvents(); System.Threading.Thread.Sleep(12); }
                 return result==DialogResult.None ? DialogResult.Cancel : result;

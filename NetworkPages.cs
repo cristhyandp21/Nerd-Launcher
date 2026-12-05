@@ -29,13 +29,7 @@ internal sealed partial class Dashboard
         SyncPortal(false);
     }
 
-    private void RefreshNetworkView()
-    {
-        if (IsDisposed || Disposing || (current != "Início" && current != "Servidores")) return;
-        var scroll = viewport.AutoScrollPosition;
-        Go(current);
-        if (scroll != Point.Empty) viewport.AutoScrollPosition = new Point(-scroll.X, -scroll.Y);
-    }
+    private void RefreshNetworkView(){QueueNetworkView();}
 
     private Server[] PingTargets()
     {

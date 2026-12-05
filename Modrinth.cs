@@ -150,8 +150,8 @@ internal sealed partial class Dashboard
             dialog.ClientSize = new Size(600, 480);
             fields.Controls.Add(LabelText(pack.Title, 19, Ink, true, 500));
             fields.Controls.Add(LabelText("Por " + pack.Author, 10, Blue, false, 500));
-            var games = new StyledComboBox { Width = 520, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Surface, ForeColor = Ink };
-            var versions = new StyledComboBox { Width = 520, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Surface, ForeColor = Ink };
+            var games = new StyledComboBox { Width = 520, BackColor = Surface, ForeColor = Ink };
+            var versions = new StyledComboBox { Width = 520, BackColor = Surface, ForeColor = Ink };
             Field(fields, "Minecraft", games);
             Field(fields, "Versão do modpack", versions);
             var status = LabelText("Consultando versões publicadas…", 10, Muted, false, 505);

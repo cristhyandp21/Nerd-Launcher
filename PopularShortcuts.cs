@@ -65,12 +65,12 @@ internal sealed partial class Dashboard
             var result=await Task.Run(()=>Pack.Search("","",root,out cached,12));
             await Task.Run(()=>Parallel.ForEach(result.Take(8),new ParallelOptions{MaxDegreeOfParallelism=4},pack=>pack.IconBytes=PackIcons.Load(root,pack)));
             if(IsDisposed||Disposing)return;
-            if(result.Length>0){popularPacks=result;nextPopularCheck=DateTime.UtcNow.AddHours(1);}
+            if(result.Length>0){popularViewPending=!popularPacks.Select(p=>p.Id+"|"+p.Title+"|"+p.IconUrl).SequenceEqual(result.Select(p=>p.Id+"|"+p.Title+"|"+p.IconUrl));popularPacks=result;nextPopularCheck=DateTime.UtcNow.AddHours(1);}
         }catch(Exception){}
         finally{
             loadingPopular=false;
             if(!IsDisposed&&!Disposing&&current=="Início"){
-                int scroll=viewport.Position;PopulateShortcuts();viewport.RefreshMetrics();viewport.ScrollTo(scroll);
+                if(popularViewPending)QueueNetworkView();else if(popularNote!=null&&!popularNote.IsDisposed)popularNote.Text=popularPacks.Length>0?"Modpacks populares · mais baixados no Modrinth":"Modpacks populares indisponíveis no momento.";
             }
         }
     }

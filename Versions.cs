@@ -55,20 +55,10 @@ internal static partial class Vanilla
 
 internal sealed partial class Dashboard
 {
-    private ComboBox VersionPicker(Popup dialog, FlowLayoutPanel owner, string selected)
+    private StyledComboBox VersionPicker(Popup dialog, FlowLayoutPanel owner, string selected)
     {
-        var picker = new StyledComboBox { Width = 520, DropDownStyle = ComboBoxStyle.DropDownList,
-            BackColor = Surface, ForeColor = Ink, FlatStyle = FlatStyle.Flat,
-            IntegralHeight = false, DropDownHeight = 248, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 23 };
-        picker.DrawItem += (sender, e) =>
-        {
-            if (e.Index < 0) return;
-            bool selectedRow = (e.State & DrawItemState.Selected) != 0;
-            using (var fill = new SolidBrush(selectedRow ? Purple : Surface)) e.Graphics.FillRectangle(fill, e.Bounds);
-            var box = e.Bounds; box.X += 6;
-            TextRenderer.DrawText(e.Graphics, (string)picker.Items[e.Index], picker.Font, box, Ink,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-        };
+        var picker = new StyledComboBox { Width = 520, BackColor = Surface, ForeColor = Ink,
+            DropDownHeight = 288, ItemHeight = 32 };
         picker.Items.AddRange(Vanilla.AvailableReleases(root).Concat(new[] { selected }).Distinct().ToArray());
         picker.SelectedItem = selected;
         Field(owner, "Versão do Minecraft", picker);

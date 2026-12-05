@@ -133,13 +133,13 @@ internal static partial class Vanilla
 }
 internal sealed partial class Dashboard
 {
-    private void LoaderPicker(Popup dialog,FlowLayoutPanel fields,ComboBox game,Instance source,out ComboBox loader,out ComboBox release)
+    private void LoaderPicker(Popup dialog,FlowLayoutPanel fields,StyledComboBox game,Instance source,out StyledComboBox loader,out StyledComboBox release)
     {
-        var kind=new StyledComboBox{Width=520,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink};
+        var kind=new StyledComboBox{Width=520,BackColor=Surface,ForeColor=Ink};
         kind.Items.AddRange(new object[]{"Vanilla","Fabric","Quilt","Forge (1.20.1)","NeoForge (1.21.1)"});
         kind.SelectedIndex=source==null?0:source.Loader=="fabric"?1:source.Loader=="quilt"?2:source.Loader=="forge"?3:source.Loader=="neoforge"?4:0;
         Field(fields,"Tipo de instalação",kind);
-        var versions=new StyledComboBox{Width=520,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Surface,ForeColor=Ink};
+        var versions=new StyledComboBox{Width=520,BackColor=Surface,ForeColor=Ink};
         Field(fields,"Versão do loader",versions);
         var message=LabelText("",10,Muted,false,520);fields.Controls.Add(message);
         var refresh=Btn("Consultar versões do loader",null);refresh.Width=260;fields.Controls.Add(refresh);
@@ -173,10 +173,10 @@ internal sealed partial class Dashboard
     {
         var fields=Column();
         using(var dialog=Dialog("Testar loaders",fields))
-        using(var game=new StyledComboBox{DropDownStyle=ComboBoxStyle.DropDownList}){
+        using(var game=new StyledComboBox{}){
             game.Items.AddRange(new object[]{"1.20.1","1.21.1"});
             game.SelectedIndex=1;
-            ComboBox kind,release;
+            StyledComboBox kind,release;
             LoaderPicker(dialog,fields,game,null,out kind,out release);
             if(kind.Items.Count!=5||release.Enabled)throw new IOException("Seletor inicial inválido.");
             kind.SelectedIndex=3;if(release.Enabled)throw new IOException("Forge habilitado em combinação não validada.");

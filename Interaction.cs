@@ -62,32 +62,6 @@ internal sealed partial class Dashboard
         }
     }
 
-    private sealed class StyledComboBox : ComboBox
-    {
-        internal StyledComboBox()
-        {
-            DrawMode = DrawMode.OwnerDrawFixed;
-            ItemHeight = 30;
-            Font = new Font("Segoe UI", 11);
-            FlatStyle = FlatStyle.Flat;
-            Margin = new Padding(0, 0, 8, 8);
-        }
-        protected override void WndProc(ref Message m)
-        {
-            base.WndProc(ref m);
-            if(m.Msg==0x000F)PaintComboArrow(this);
-        }
-        protected override void OnDrawItem(DrawItemEventArgs e)
-        {
-            if (e.Index < 0 || e.Index >= Items.Count) return;
-            using (var fill = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Purple : Surface))
-                e.Graphics.FillRectangle(fill, e.Bounds);
-            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font,
-                Rectangle.Inflate(e.Bounds, -8, 0), Ink, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            e.DrawFocusRectangle();
-        }
-    }
-
     private sealed class RoundedCard : FlowLayoutPanel
     {
         internal RoundedCard() { DoubleBuffered = true; }
@@ -135,7 +109,7 @@ internal sealed partial class Dashboard
 
         internal AccentButton()
         {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque | ControlStyles.ResizeRedraw, true);
             Cursor = Cursors.Hand;
             animation.Tick += Frame;
         }
@@ -154,7 +128,7 @@ internal sealed partial class Dashboard
 
         private void Respond()
         {
-            goal = Enabled && (over || Focused) ? 1f : 0f;
+            float next = Enabled && (over || Focused) ? 1f : 0f; if(next==goal&&animation.Enabled)return; goal=next;
             origin = amount;
             if (!MotionEnabled || Math.Abs(goal - origin) < 0.001)
             {
@@ -182,7 +156,7 @@ internal sealed partial class Dashboard
         protected override void OnMouseCaptureChanged(EventArgs e) { if (!Capture) down = false; base.OnMouseCaptureChanged(e); Invalidate(); }
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { down = true; Invalidate(); } base.OnKeyDown(e); }
         protected override void OnKeyUp(KeyEventArgs e) { down = false; Invalidate(); base.OnKeyUp(e); }
-        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); down = false; Respond(); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); down = false; Respond(); } protected override void OnVisibleChanged(EventArgs e){base.OnVisibleChanged(e);if(!Visible){animation.Stop();over=down=false;amount=origin=goal=0;}}
 
         private static Color Mix(Color a, Color b, float t)
         {
@@ -224,8 +198,8 @@ internal sealed partial class Dashboard
 
         private void PaintUnderButton(Graphics g)
         {
-            // WinForms paints each button in its own window. Sample the parent at the button's location.
-            var offset = Point.Empty;
+            // Always fill before sampling the parent: never leave stale corner pixels.
+            g.Clear(Parent==null?Bg:Parent.BackColor.A==255?Parent.BackColor:Bg); var offset = Point.Empty;
             Control child = this;
             for (var parent = Parent; parent != null; parent = parent.Parent)
             {

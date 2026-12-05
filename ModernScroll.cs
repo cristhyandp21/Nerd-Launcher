@@ -53,7 +53,7 @@ internal sealed partial class Dashboard
             next.Location = new Point(0,slideOffset);
                         next.SizeChanged += PageSizeChanged;
             foreach (var child in Descendants(next)) {
-                if (child is ButtonBase || child is TextBoxBase || child is ComboBox || child is NumericUpDown) {
+                if (child is ButtonBase || child is TextBoxBase || child is StyledComboBox || child is NumericUpDown) {
                     var focusTarget = child;
                     focusTarget.Enter += (s,e) => { if (page == next && !motion.Enabled) ScrollControlIntoView(focusTarget); };
                 }
@@ -202,7 +202,7 @@ internal sealed partial class Dashboard
             if (m.Msg!=0x020A || target.IsDisposed || !target.Enabled || !target.Visible || !target.IsHandleCreated) return false;
             var child=Control.FromChildHandle(m.HWnd);
             if (child==null || child.FindForm()!=target.FindForm()) return false;
-            if (child is ComboBox || child is NumericUpDown || child.Parent is NumericUpDown) return false;
+            if (child is StyledComboBox || child is StyledComboBox.SelectList || child is NumericUpDown || child.Parent is NumericUpDown) return false;
             var dashboard=target.FindForm() as Dashboard;
             if(dashboard!=null&&dashboard.searchResults!=null&&dashboard.searchResults.Visible&&dashboard.searchResults.RectangleToScreen(dashboard.searchResults.ClientRectangle).Contains(Cursor.Position))return false;
             if (!target.RectangleToScreen(target.ClientRectangle).Contains(Cursor.Position)) return false;

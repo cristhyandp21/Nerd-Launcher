@@ -48,16 +48,4 @@ internal sealed partial class Dashboard
         public void Dispose(){if(Handle!=IntPtr.Zero)ReleaseHandle();}
     }
 
-    private static void PaintComboArrow(ComboBox combo)
-    {
-        if(!combo.IsHandleCreated || combo.Width<30 || combo.Height<12)return;
-        using(var g=Graphics.FromHwnd(combo.Handle)) {
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            var arrow=new Rectangle(combo.Width-29,1,28,combo.Height-2);
-            using(var brush=new SolidBrush(Color.FromArgb(38,46,65)))g.FillRectangle(brush,arrow);
-            int x=arrow.Left+arrow.Width/2,y=arrow.Top+arrow.Height/2;
-            using(var pen=new Pen(Blue,1.6f))g.DrawLines(pen,new[]{new Point(x-4,y-2),new Point(x,y+2),new Point(x+4,y-2)});
-            using(var pen=new Pen(combo.Focused?Blue:Border))g.DrawRectangle(pen,0,0,combo.Width-1,combo.Height-1);
-        }
-    }
 }

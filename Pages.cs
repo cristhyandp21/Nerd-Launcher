@@ -65,7 +65,7 @@ internal sealed partial class Dashboard
             fields.Controls.Add(LabelText("Configure a versão, o loader e a memória do Minecraft.", 11, Muted, false, 520));
             Field(fields, "Nome da instância", name);
             var versions = VersionPicker(dialog, fields, source == null ? Vanilla.DefaultVersion : source.GameVersion);
-            ComboBox loader,loaderVersion;LoaderPicker(dialog,fields,versions,source,out loader,out loaderVersion); if(source!=null&&!string.IsNullOrEmpty(source.PackReleaseId)){versions.Enabled=false;loader.Enabled=false;loaderVersion.Enabled=false;} Field(fields, "RAM máxima (MiB)", ram);
+            StyledComboBox loader,loaderVersion;LoaderPicker(dialog,fields,versions,source,out loader,out loaderVersion); if(source!=null&&!string.IsNullOrEmpty(source.PackReleaseId)){versions.Enabled=false;loader.Enabled=false;loaderVersion.Enabled=false;} Field(fields, "RAM máxima (MiB)", ram);
             fields.Controls.Add(LabelText("Cada versão mantém sua própria pasta de mundos.", 9, Muted, false, 365));
             bool installNow = false;
             Instance saved = null;
@@ -116,7 +116,7 @@ internal sealed partial class Dashboard
         var input = Input(320, 100);
         input.Text = query;
         input.AccessibleName = "Nome do modpack";
-        var loader = new StyledComboBox { Width = 168, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Surface, ForeColor = Ink, AccessibleName = "Loader" };
+        var loader = new StyledComboBox { Width = 168, BackColor = Surface, ForeColor = Ink, AccessibleName = "Loader" };
         loader.Items.AddRange(new object[] { "Todos os loaders", "Fabric", "Forge", "NeoForge", "Quilt" });
         loader.SelectedIndex = filter;
         var button = Btn("Buscar", () => { query = input.Text.Trim(); filter = loader.SelectedIndex; Search(); }, true);

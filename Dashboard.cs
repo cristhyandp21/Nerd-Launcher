@@ -33,7 +33,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -167,7 +167,7 @@ internal sealed partial class Dashboard : Form
         Controls.Add(side); InitQuickSearch();
         windowMotion.Tick += WindowFrame;
         Go(current);
-        if (!testing && MotionEnabled) Opacity = 0; Shown += (sender, e) =>
+        Opacity = 1; Shown += (sender, e) =>
         {
             try
             {
@@ -178,13 +178,13 @@ internal sealed partial class Dashboard : Form
             }
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
-            Go(current);
-            StartNetwork(); if(data.PrivacyAcknowledged&&data.AutoUpdateCheck)CheckLauncherUpdate(false); if (!testing && MotionEnabled) StartWindowAnimation(false); else Opacity = 1;
+                Go(current);
+            StartNetwork(); if(data.PrivacyAcknowledged&&data.AutoUpdateCheck)CheckLauncherUpdate(false); Opacity = 1;
         };
         viewport.ClientSizeChanged += (sender,e) => QueueResponsiveLayout();
         ClientSizeChanged += (sender,e) => QueueResponsiveLayout();
         resizeDelay.Tick += (sender,e) => ApplyResponsiveLayout();
-        InitTray();
+        InitTray(); InitStableRendering();
         FormClosing += (sender,e)=>HandleLauncherClosing(e);
     }
 
@@ -324,14 +324,14 @@ internal sealed partial class Dashboard : Form
         if(disposing){DisposeTray();DisposeQuickSearch();} if (disposing && viewportWheel != null) { Application.RemoveMessageFilter(viewportWheel); viewportWheel = null; } base.Dispose(disposing);
         if (!disposing) return;
         windowMotion.Dispose();
-        resizeDelay.Dispose();
+        resizeDelay.Dispose(); networkViewDelay.Dispose();
         foreach (var image in art) if (image != null) image.Dispose(); grass.Dispose();
 
     }
 
     internal void Go(string page)
     {
-        if(current!=page)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; bool animate = !testing && Visible && current != page && MotionEnabled && !fadingOut; // Build off-screen.
+        if(current!=page)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; bool animate = false; // Build off-screen.
         // controls; never render page screenshots over live WinForms controls.
         var body = Column();
         body.Dock = DockStyle.Top;
@@ -355,7 +355,7 @@ internal sealed partial class Dashboard : Form
             case "Conta": Account(body); break;
             case "Configurações": Settings(body); break;
         }
-        bool freeze = viewport.IsHandleCreated && viewport.Visible;
+        if(page=="Início"||page=="Servidores")CaptureNetworkStamps(); bool freeze = viewport.IsHandleCreated && viewport.Visible;
         if (freeze) RedrawMessage(viewport.Handle, 0x000B, IntPtr.Zero, IntPtr.Zero);
         viewport.SuspendLayout();
         try {
@@ -429,7 +429,7 @@ internal sealed partial class Dashboard : Form
             }
             viewport.RefreshMetrics();
             viewport.ScrollTo(scroll);
-            viewport.Invalidate(true);
+            viewport.Invalidate();
         } finally {resizingLayout=false;}
     }
 
@@ -499,12 +499,22 @@ internal sealed partial class Dashboard : Form
                 cards.Controls.Add(RecentInstance(instance));
             left.Controls.Add(cards);
         }
-        HomeTransfers(left,leftWidth); QuickAccess(left,leftWidth); HomeServers(left,leftWidth);
-        NewsCards(left, leftWidth);
+        HomeTransfers(left,leftWidth); QuickAccess(left,leftWidth);
+        homeSectionWidth=leftWidth;homeServersSection=Column();homeNewsSection=Column();
+        left.Controls.Add(homeServersSection);left.Controls.Add(homeNewsSection);
+        HomeServers(homeServersSection,leftWidth);NewsCards(homeNewsSection,leftWidth);
+
 
         var right = Card(NetworkPanelWidth);
         right.MinimumSize = new Size(NetworkPanelWidth, 240);
         right.Margin = new Padding(stack ? 0 : 8, 0, 0, 0);
+        homeStatusSection=right;FillNetworkStatus(right);
+        if (stack) body.Controls.AddRange(new Control[] { left, right });
+        else body.Controls.Add(Row(left, right));
+    }
+
+    private void FillNetworkStatus(FlowLayoutPanel right)
+    {
         right.Controls.Add(LabelText("Status da rede", 16, Ink, true));
         foreach (var server in portal.Servers.Take(4)) right.Controls.Add(NetworkTile(server));
         if (portal.Servers.Length == 0)
@@ -513,8 +523,6 @@ internal sealed partial class Dashboard : Form
             if (data.Servers.Count == 0) right.Controls.Add(LabelText("Nenhum servidor publicado.", 10));
         }
         var allServers = Btn("Ver servidores →", () => Go("Servidores")); allServers.Width = NetworkPanelWidth - 32; allServers.Margin = new Padding(0); right.Controls.Add(allServers);
-        if (stack) body.Controls.AddRange(new Control[] { left, right });
-        else body.Controls.Add(Row(left, right));
     }
 
     private static Control Feature(string title, string caption, Image image, int width, Action click, string action = "Abrir", int height = 192)
