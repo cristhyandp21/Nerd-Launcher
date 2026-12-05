@@ -1,4 +1,8 @@
-﻿# Distribuição de atualizações — Nerd Launcher
+# SECURITY HOLD 0.32.2
+
+Do not distribute new executables pending the Microsoft investigation and independent review. The following historical procedure applies to earlier builds, not to automatic updates in the 0.32.2 candidate. See SECURITY_0.32.2.md.
+
+# Distribuição de atualizações — Nerd Launcher
 
 Canal estável: https://github.com/cristhyandp21/Nerd-Launcher/releases
 

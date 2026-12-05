@@ -15,7 +15,7 @@ using System.Web.Script.Serialization;
 internal static partial class Vanilla
 {
     internal const string DefaultVersion = "1.21.1";
-    internal const string UserAgent = "RN-Team/Nerd-Launcher/0.32.1 (https://redenerds.com.br)";
+    internal const string UserAgent = "RN-Team/Nerd-Launcher/0.32.6 (https://redenerds.com.br)";
     private const string Manifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private static readonly string[] MojangMeta = { "piston-meta.mojang.com" };
     private static readonly string[] MojangData = { "piston-meta.mojang.com", "piston-data.mojang.com", "libraries.minecraft.net", "resources.download.minecraft.net" };
@@ -86,19 +86,53 @@ internal static partial class Vanilla
         }
     }
 
+    internal static void RejectLinkedPath(string path)
+    {
+        string full=Path.GetFullPath(path);
+        string volume=Path.GetPathRoot(full);
+        if(string.IsNullOrEmpty(volume)||volume.StartsWith(@"\\",StringComparison.Ordinal))
+            throw new InvalidDataException("Use uma pasta local, sem caminhos de rede.");
+        for(string current=full;!string.IsNullOrEmpty(current);current=Path.GetDirectoryName(current)){
+            try{
+                if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0)
+                    throw new InvalidDataException("Vínculo de sistema de arquivos não autorizado.");
+            }catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
+            if(string.Equals(current,volume,StringComparison.OrdinalIgnoreCase))break;
+        }
+    }
+
     internal static string SafePath(string root, string relative)
     {
-        var parts = relative.Split('/');
-        foreach (string part in parts)
-            if (!Regex.IsMatch(part, @"\A[A-Za-z0-9_.+-]+\z") || part.EndsWith(".", StringComparison.Ordinal) ||
-                Regex.IsMatch(part, @"\A(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|\z)", RegexOptions.IgnoreCase))
+        if(string.IsNullOrEmpty(relative)||relative.Length>1024||Path.IsPathRooted(relative))
+            throw new InvalidDataException("Caminho inválido nos metadados.");
+        var parts=relative.Split('/');
+        foreach(string part in parts)
+            if(part=="."||part==".."||!Regex.IsMatch(part,@"\A[A-Za-z0-9_.+@-]+\z")||part.EndsWith(".",StringComparison.Ordinal)||
+                Regex.IsMatch(part,@"\A(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|\z)",RegexOptions.IgnoreCase))
                 throw new InvalidDataException("Caminho inválido nos metadados.");
-        return Path.Combine(root, Path.Combine(parts));
+        string prefix=Path.GetFullPath(root).TrimEnd('\\')+"\\";
+        string result=Path.GetFullPath(Path.Combine(prefix,Path.Combine(parts)));
+        if(!result.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||result.Length<=prefix.Length)
+            throw new InvalidDataException("Caminho fora da pasta autorizada.");
+        RejectLinkedPath(result);return result;
+    }
+
+    internal static void TestSecurePaths()
+    {
+        string folder=Path.Combine(Path.GetTempPath(),"nerd-path-fixture-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try{
+            foreach(string path in new[]{"../outside","a/../b","./a","C:/outside","a\\b","a/CON.txt","a//b","a/file."}){
+                ExpectInvalidRuntime(()=>SafePath(folder,path));
+            }
+            if(SafePath(folder,"lib/deploy/splash@2x.gif")!=Path.Combine(folder,"lib","deploy","splash@2x.gif"))throw new IOException("Nome oficial do Java 8 rejeitado.");
+            if(SafePath(folder,"libraries/a.jar")!=Path.Combine(folder,"libraries","a.jar"))throw new IOException("Caminho válido alterado.");
+        }finally{Directory.Delete(folder,true);}
     }
 
     private static bool Valid(string path, string hash, long? size)
     {
-        if (!File.Exists(path)) return false;
+        RejectLinkedPath(path); if (!File.Exists(path)) return false;
         using (var file = File.OpenRead(path))
         using (var sha = SHA1.Create())
         {
@@ -113,7 +147,7 @@ internal static partial class Vanilla
         if (!Regex.IsMatch(hash, @"\A[0-9a-f]{40}\z") || size.HasValue && (size.Value < 0 || size.Value > limit))
             throw new InvalidDataException("Tamanho ou hash inválido nos metadados.");
         token.ThrowIfCancellationRequested();
-        if (Valid(path, hash, size)) return;
+        RejectLinkedPath(path); if (Valid(path, hash, size)) return;
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var temp = Path.Combine(Path.GetDirectoryName(path),".nerd-"+Guid.NewGuid().ToString("N")+".part");
         try
@@ -190,7 +224,7 @@ internal static partial class Vanilla
         if (root.Contains(";")) throw new IOException("A pasta do launcher contém ponto e vírgula.");
         if (instanceId != null && !Regex.IsMatch(instanceId, @"\A[a-f0-9]{32}\z")) throw new ArgumentException("Identificador de instância inválido.");
         Directory.CreateDirectory(root);
-        using (var gate = new FileStream(Path.Combine(root, "installation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        using (var gate = new FileStream(SafePath(root, "installation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             return PrepareLocked(root, name, memory, java, report, instanceId, gameVersion, token, account,loader,loaderVersion);
     }
 
@@ -202,15 +236,15 @@ internal static partial class Vanilla
         var details = ReadMetadata(root, gameVersion, existing, token);
         var runtime = Object(details["javaVersion"]);
         int major = Convert.ToInt32(runtime["majorVersion"], CultureInfo.InvariantCulture);
-        if (JavaMajor(java) != major) java = FindJava(major);
-        if (string.IsNullOrEmpty(java)) java = ManagedJava(root, Field(runtime, "component"), major, report, token);
+        if (ManagedJavaPath(root,java)||JavaMajor(java)!=major)java=null;
+        if(string.IsNullOrEmpty(java))java=ManagedJava(root,Field(runtime,"component"),major,report,token);else{RejectLinkedPath(java);report("Usando Java externo selecionado. O runtime externo não é validado pelo manifesto Mojang.");}
         var id = account == null ? OfflineId(name) : account.Id;
-        string game = Path.Combine(root, "instances", gameVersion, instanceId ?? id);
+        string game=SafePath(root,"instances/"+gameVersion+"/"+(instanceId??id));
         Directory.CreateDirectory(game);
-        string natives = Path.Combine(root, "natives", gameVersion);
+        string natives=SafePath(root,"natives/"+gameVersion);
         Directory.CreateDirectory(natives);
         report("Verificando o cliente e as bibliotecas de " + gameVersion + ".");
-        var client = Path.Combine(root, gameVersion + ".jar");
+        var client=SafePath(root,gameVersion+".jar");
         Artifact(Object(Object(details["downloads"])["client"]), client, existing, "versions/" + gameVersion + "/" + gameVersion + ".jar", token);
         var classpath = PrepareLibraries(details, root, natives, existing, token);
         LoaderProfile modded=null; if(!string.IsNullOrEmpty(loader)){modded=ForgeFamily(loader)?PrepareForgeLoader(root,gameVersion,loader,loaderVersion,java,client,Path.Combine(root,gameVersion+".json"),report,token):PrepareLoader(root,gameVersion,loader,loaderVersion,report,token);classpath=MergeLoaderLibraries(classpath,modded.Libraries);Directory.CreateDirectory(Path.Combine(game,"mods"));} classpath.Add(client);
@@ -241,7 +275,7 @@ internal static partial class Vanilla
         });
 
         var args = new List<string> { "-Xmx" + memory + "M", "-Dlog4j2.formatMsgNoLookups=true",
-            "-Dminecraft.launcher.brand=NerdLauncher", "-Dminecraft.launcher.version=0.32.1",
+            "-Dminecraft.launcher.brand=NerdLauncher", "-Dminecraft.launcher.version=0.32.6",
             "-Djava.library.path=" + natives, "-Djna.tmpdir=" + natives,
             "-Dorg.lwjgl.system.SharedLibraryExtractPath=" + natives, "-Dio.netty.native.workdir=" + natives };
         if (major >= 25) { args.Add("--enable-native-access=ALL-UNNAMED"); args.Add("--sun-misc-unsafe-memory-access=allow"); }

@@ -12,4 +12,4 @@ Use the repository's private vulnerability reporting feature if enabled: https:/
 - Do not claim a verified or signed build until the origin and signature are checked. Review the [signing policy](CODE_SIGNING.md).
 - If a published artifact is compromised, stop its distribution, warn users, investigate, rotate affected credentials and coordinate with GitHub/SignPath as appropriate.
 
-Known limitations: no independent Authenticode verification in the current updater, no full public-to-public update test yet, and no automatic Forge/NeoForge modpack installer. This is not a penetration-test report.
+0.32.2 review candidate: automatic installation of launcher updates is suspended. Older binaries retain their original behavior. See [security review and release hold](SECURITY_0.32.2.md). Independent signing, complete audit and integration tests remain pending. This is not a penetration-test report.

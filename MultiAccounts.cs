@@ -20,10 +20,10 @@ internal sealed class AccountStore
     public AccountStore(){Accounts=new List<LauncherAccount>();}
     internal LauncherAccount Active {get{return Accounts.FirstOrDefault(a=>a.Id==ActiveId);}}
     private static bool IdValid(string s){return Regex.IsMatch(s??"",@"\A[a-f0-9]{32}\z");}
-    private static string FilePath(string root){return Path.Combine(root,"accounts.json");}
+    private static string FilePath(string root){return Vanilla.SafePath(root,"accounts.json");}
     internal static string CredentialRoot(string root,string id){
         if(!IdValid(id))throw new IOException("Identificador de conta inválido.");
-        return Path.Combine(root,"credentials",id);
+        return Vanilla.SafePath(root,"credentials/"+id);
     }
     private static void Validate(AccountStore store){
         if(store==null||store.Accounts==null||store.Accounts.Count>2000||store.Accounts.Any(a=>a==null||!IdValid(a.Id)||!Preferences.NicknameValid(a.Name)||
@@ -57,13 +57,20 @@ internal sealed class AccountStore
         Validate(this);Directory.CreateDirectory(root);
         string path=FilePath(root),temp=Path.Combine(root,".accounts-"+Guid.NewGuid().ToString("N")+".part");
         try{
-            File.WriteAllText(temp,new JavaScriptSerializer().Serialize(this),new UTF8Encoding(false));
+            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){var bytes=new UTF8Encoding(false).GetBytes(new JavaScriptSerializer().Serialize(this));stream.Write(bytes,0,bytes.Length);stream.Flush(true);} Vanilla.RejectLinkedPath(path);
             if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
+    private static string Binding(LauncherAccount a){return a.Id+":"+a.MinecraftId;}
+    internal bool HasCredential(string root,LauncherAccount a){
+        try{return a!=null&&a.Mode=="microsoft"&&File.Exists(Vanilla.SafePath(CredentialRoot(root,a.Id),"microsoft-session.dat"));}
+        catch(InvalidDataException){return false;}catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
     internal MicrosoftSession Session(string root,LauncherAccount a){
         if(a==null||a.Mode!="microsoft")return null;
-        var session=MicrosoftAuth.LoadSession(CredentialRoot(root,a.Id));
+        MicrosoftSession session;
+        try{session=MicrosoftAuth.LoadSession(CredentialRoot(root,a.Id),Binding(a));}
+        catch(InvalidDataException){return null;}catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}
         return session!=null&&string.Equals(session.Id,a.MinecraftId,StringComparison.OrdinalIgnoreCase)?session:null;
     }
     internal LauncherAccount AddOffline(string root,string name){
@@ -86,13 +93,13 @@ internal sealed class AccountStore
             return existing;
         }
         var aNew=new LauncherAccount{Id=Guid.NewGuid().ToString("N"),Mode="microsoft",Name=session.Name,MinecraftId=uuid};
-        MicrosoftAuth.SaveSession(CredentialRoot(root,aNew.Id),session);
+        MicrosoftAuth.SaveSession(CredentialRoot(root,aNew.Id),session,Binding(aNew));
         try{return Add(root,aNew);}catch{MicrosoftAuth.ClearSession(CredentialRoot(root,aNew.Id));throw;}
     }
     internal void SaveRenewed(string root,LauncherAccount a,MicrosoftSession session){
         if(a==null||a.Mode!="microsoft"||!Accounts.Contains(a)||session==null||!string.Equals(a.MinecraftId,session.Id,StringComparison.OrdinalIgnoreCase)||!Preferences.NicknameValid(session.Name))
             throw new IOException("A identidade da conta autenticada mudou.");
-        MicrosoftAuth.SaveSession(CredentialRoot(root,a.Id),session);
+        MicrosoftAuth.SaveSession(CredentialRoot(root,a.Id),session,Binding(a));
         if(a.Name!=session.Name){string old=a.Name;a.Name=session.Name;try{Save(root);}catch{a.Name=old;throw;}}
     }
     internal void Select(string root,string id){
@@ -111,7 +118,7 @@ internal sealed class AccountStore
         if(a.Id==ActiveId&&Accounts.Count>1)throw new IOException("Selecione manualmente outra conta antes de remover a conta ativa.");
         int index=Accounts.IndexOf(a);string old=ActiveId;
         // Remove the credential from its live path before committing the account removal.
-        string credential=a.Mode=="microsoft"?Path.Combine(CredentialRoot(root,a.Id),"microsoft-session.dat"):null;
+        string credential=a.Mode=="microsoft"?Vanilla.SafePath(CredentialRoot(root,a.Id),"microsoft-session.dat"):null;
         string staged=credential==null?null:credential+".remove-"+Guid.NewGuid().ToString("N");
         bool moved=credential!=null&&File.Exists(credential);
         if(moved)File.Move(credential,staged);
@@ -132,6 +139,15 @@ internal sealed class AccountStore
             var third=store.AddMicrosoft(root,new MicrosoftSession{Name="OtherUser",Id=new string('b',32),AccessToken="separate-fixture-token",RefreshToken="separate-fixture-refresh",Expires=DateTime.UtcNow.AddHours(1)},null);
             if(store.ActiveId!=first||store.Accounts.Count!=4||store.Session(root,third).AccessToken==store.Session(root,ms).AccessToken)throw new IOException("Sessões não isoladas.");
             bool duplicate=false;try{store.AddOffline(root,"builder");}catch(IOException){duplicate=true;}if(!duplicate)throw new IOException("Duplicata offline aceita.");
+            string msPath=Vanilla.SafePath(CredentialRoot(root,ms.Id),"microsoft-session.dat"),thirdPath=Vanilla.SafePath(CredentialRoot(root,third.Id),"microsoft-session.dat");
+            byte[] thirdBytes=File.ReadAllBytes(thirdPath),msBytes=File.ReadAllBytes(msPath);
+            File.WriteAllBytes(thirdPath,msBytes);
+            if(store.Session(root,third)!=null)throw new IOException("Credencial copiada de outra conta aceita.");
+            File.WriteAllBytes(thirdPath,thirdBytes);
+            var legacyScoped=Path.Combine(root,"legacy-scoped");
+            MicrosoftAuth.SaveSession(legacyScoped,session);
+            if(MicrosoftAuth.LoadSession(legacyScoped,Binding(ms))==null||MicrosoftAuth.LoadSession(legacyScoped,Binding(ms))==null)throw new IOException("Migração de credencial vinculada falhou.");
+            if(MicrosoftAuth.LoadSession(legacyScoped)!=null||MicrosoftAuth.LoadSession(legacyScoped,Binding(third))!=null)throw new IOException("Vínculo DPAPI não foi aplicado.");
             store.Select(root,ms.Id);store=Load(root,old);
             if(store.ActiveId!=ms.Id||store.Session(root,store.Active).AccessToken!=session.AccessToken||File.ReadAllText(FilePath(root)).Contains(session.AccessToken))throw new IOException("Persistência de conta inválida.");
             var wrong=new MicrosoftSession{Name="OtherUser",Id=new string('b',32),AccessToken="fixture",Expires=DateTime.UtcNow.AddHours(1)};

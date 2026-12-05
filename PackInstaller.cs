@@ -39,7 +39,7 @@ internal static partial class Vanilla
             throw new InvalidDataException("O pacote tenta escrever metadados reservados.");
         string full=Path.GetFullPath(Path.Combine(root,Path.Combine(parts)));
         if(!full.StartsWith(Path.GetFullPath(root).TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Caminho fora da instância.");
-        return full;
+        RejectLinkedPath(full); return full;
     }
     private static bool PackUrl(string value)
     {

@@ -15,7 +15,12 @@ internal static class Entry
     [STAThread]
     private static int Main(string[] args)
     {
-        if(args.Length>0&&args[0]=="--apply-update")return LauncherUpdates.Apply(args); PortalSdk.Register();
+        if(args.Length>0&&args[0]=="--apply-update")return LauncherUpdates.Apply(args); if(args.Length>0&&args[0]=="--apply-signed-update")return SignedUpdateInstaller.Apply(args);
+        if(args.Length==1&&args[0]=="--security-self-test"){
+            try{LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test();Vanilla.TestSecurePaths();Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache();MicrosoftAuth.TestCallback();AccountStore.Test();PortalSdk.TestSecurity();Dashboard.TestGameLogRedaction();return 0;}
+            catch(Exception ex){File.WriteAllText("nerd-security-test-error.txt",ex.ToString());return 1;}
+        }
+        PortalSdk.Register();
         return Run(args);
     }
 
@@ -33,7 +38,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); test.TestNavigationMotion(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test(); Vanilla.TestSecurePaths(); Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache(); MicrosoftAuth.TestCallback(); PortalSdk.TestSecurity(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); test.TestNavigationMotion(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -43,7 +48,7 @@ internal static class Entry
         using (var gate = new Mutex(true, @"Local\RNTeam.NerdLauncher", out first))
         {
             if (!first) { MessageBox.Show("O Nerd Launcher já está aberto."); return 0; }
-            LauncherSplash.ShowIntro(); using (var window = new Dashboard(false)) { if (window.EnsureAccount()) Application.Run(window); }
+            LauncherSplash.ShowIntro(); using (var window = new Dashboard(false)) { SignedUpdateInstaller.SignalHealthy(args); if (window.EnsureAccount()) Application.Run(window); }
         }
         return 0;
     }
@@ -99,7 +104,7 @@ internal sealed partial class Dashboard : Form
                 "Os perfis foram recuperados da última cópia de segurança.";
             if (data == null) data = new Preferences();
         }
-        InitAccounts(); if (string.IsNullOrEmpty(data.Java)) data.Java = Vanilla.FindJava();
+        InitAccounts();
         art = new[] { "city", "farm", "castle", "sky" }.Select(ReadArt).ToArray();
         using (var iconStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("nerd.ico"))
             if (iconStream != null) using (var icon = new Icon(iconStream)) Icon = (Icon)icon.Clone();

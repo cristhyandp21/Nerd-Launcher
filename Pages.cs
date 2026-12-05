@@ -356,12 +356,19 @@ internal sealed partial class Dashboard
         java.Text = data.Java ?? "";
         java.ReadOnly = true;
         Field(card, "Java preferido (Windows x64)", java);
-        card.Controls.Add(LabelText("O launcher usa o Java exigido pela versão do jogo. Se necessário, baixa o runtime da Mojang.", 9, Muted, false, 550));
+        card.Controls.Add(LabelText("Deixe vazio para usar o Java oficial verificado da Mojang. Após a instalação, o cache protegido permite jogar offline. Um Java externo escolhido é de sua confiança.", 9, Muted, false, 550));
         card.Controls.Add(Row(Btn("Selecionar java.exe", () =>
         {
             using (var dialog = new OpenFileDialog { Filter = "Java (java.exe)|java.exe", CheckFileExists = true })
                 if (dialog.ShowDialog(this) == DialogResult.OK) java.Text = dialog.FileName;
-        }), Btn("Detectar Java", () => java.Text = Vanilla.FindJava())));
+        }), Btn("Detectar Java", () => java.Text = Vanilla.FindJava()), Btn("Usar Java oficial",()=>java.Text="")));
+        var refreshTrust=Btn("Revalidar metadados oficiais",()=>{
+            if(busy||signingIn||testing)return;
+            if(PopupMessage(this,"Renovar o cache protegido na próxima preparação? Será necessária internet. Nenhum mundo ou mod será apagado.","Revalidar metadados",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+            try{Vanilla.ResetTrustedCache(root);PopupMessage(this,"Pronto. Na próxima preparação, os metadados serão obtidos das fontes oficiais.");}
+            catch(Exception ex){PopupMessage(this,ErrorText(ex));}
+        });
+        refreshTrust.Enabled=!busy&&!signingIn;card.Controls.Add(refreshTrust);
         var ram = Number(data.Memory, 1024, 16384, 256);
         Field(card, "RAM padrão de novas instâncias (MiB)", ram);
         card.Controls.Add(Row(Btn("Salvar configurações", () =>
@@ -477,9 +484,24 @@ internal sealed partial class Dashboard
         finally { busy = canCancel = false; preparation = null; launchInstance=null; operation.Dispose(); if (current == "Downloads") Go(current); else RefreshLaunchStatus(); EndHomeTransfer(false); }
     }
 
+    internal static string RedactGameLine(string line,string token)
+    {
+        if(string.IsNullOrEmpty(line))return line;
+        if(!string.IsNullOrEmpty(token))line=line.Replace(token,"[redacted]");
+        line=System.Text.RegularExpressions.Regex.Replace(line,@"(?i)(--accessToken(?:\s+|=))(?:""[^""]*""|[^\s,;]+)","$1[redacted]");
+        line=System.Text.RegularExpressions.Regex.Replace(line,@"(?i)(Authorization\s*:\s*Bearer\s+)[^\s,;]+","$1[redacted]");
+        return line;
+    }
+    internal static void TestGameLogRedaction()
+    {
+        const string token="synthetic-credential";
+        var line=RedactGameLine("start --accessToken "+token+" Authorization: Bearer other-fixture",token);
+        if(line.Contains(token)||line.Contains("other-fixture")||!line.Contains("[redacted]"))throw new IOException("Credencial não ocultada no log.");
+    }
+
     private static int RunGame(ProcessStartInfo start, IProgress<string> progress, string microsoftRedaction)
     {
-        using (var log = new StreamWriter(Path.Combine(start.WorkingDirectory, "nerd-launcher.log"), false, new UTF8Encoding(false)))
+        string logPath=Vanilla.SafePath(start.WorkingDirectory,"nerd-launcher.log"); using (var log = new StreamWriter(logPath,false,new UTF8Encoding(false)))
         using (var process = new Process { StartInfo = start })
         {
             int size = 0;
@@ -489,8 +511,8 @@ internal sealed partial class Dashboard
                 lock (log)
                 {
                     if (size >= 2097152) return;
-                    var line = e.Data; if (start.Arguments.Contains("--accessToken") && microsoftRedaction != null) line = line.Replace(microsoftRedaction, "[redacted]"); log.WriteLine(line);
-                    size += Encoding.UTF8.GetByteCount(e.Data) + 2;
+                    var line=RedactGameLine(e.Data,microsoftRedaction);int bytes=Encoding.UTF8.GetByteCount(line)+2;if(bytes>2097152-size)return;log.WriteLine(line);
+                    size+=bytes;
                 }
             };
             process.OutputDataReceived += write;

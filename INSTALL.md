@@ -1,4 +1,4 @@
-﻿# Install, update and uninstall
+# Install, update and uninstall
 
 ## Install
 Use Windows x64 with .NET Framework 4.8 or later. Download only the named executable ZIP from [official releases](https://github.com/cristhyandp21/Nerd-Launcher/releases). Extract the ZIP into a directory you own (e.g. Documents\Nerd Launcher); do not run it directly from a compressed folder. Normal use does not require elevation. Portal integration needs Microsoft's separately installed Edge WebView2 Runtime. It is not installed silently by this launcher.
@@ -6,7 +6,7 @@ Use Windows x64 with .NET Framework 4.8 or later. Download only the named execut
 At first use choose your account. The development build also presents optional network/privacy controls. The public 0.28.0 build is unsigned; inspect the release and verify the package hash rather than ignoring Windows warnings.
 
 ## Update
-In Settings, check for a new launcher version and confirm installation. The updater replaces the EXE in its writable directory and saves a backup beside it. Do not interrupt the replacement. Game instances remain under the user data directory. Versions before 0.28.0 require manual replacement.
+The 0.32.2 review candidate only checks release announcements; automatic executable replacement is suspended. Do not distribute or install this candidate pending the security review. Older versions retain their original update behavior. Game instances remain under the user data directory.
 
 ## Uninstall
 1. Exit Minecraft and completely close the launcher (including the notification area icon).

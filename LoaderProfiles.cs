@@ -65,9 +65,8 @@ internal static partial class Vanilla
         Directory.CreateDirectory(folder);string cache=Path.Combine(folder,"profile.json");
         byte[] bytes;
         token.ThrowIfCancellationRequested();
-        // Refresh from official metadata when first installing; retain it for offline repairs.
-        if(File.Exists(cache)&&new FileInfo(cache).Length<=2*1024*1024)bytes=File.ReadAllBytes(cache);
-        else bytes=Fetch(meta+"/versions/loader/"+game+"/"+Uri.EscapeDataString(version)+"/profile/json",new[]{new Uri(meta).Host},2*1024*1024);
+        // A cached local profile does not authorize libraries or JVM parameters.
+        bytes=TrustedFetch(root,"loader-profile",meta+"/versions/loader/"+game+"/"+Uri.EscapeDataString(version)+"/profile/json",new[]{new Uri(meta).Host},2*1024*1024,token);
         var json=Json(bytes);
         string main=Field(json,"mainClass"),id=Field(json,"id");
         string expected=loader=="fabric"?"net.fabricmc.loader.impl.launch.knot.KnotClient":"org.quiltmc.loader.impl.launch.knot.KnotClient";
@@ -96,13 +95,10 @@ internal static partial class Vanilla
             object raw;string hash=lib.TryGetValue("sha1",out raw)?raw as string:null;
             string receipt=Path.Combine(folder,Regex.Replace(coord,@"[^A-Za-z0-9_.+-]","_")+".sha1");
             if(string.IsNullOrEmpty(hash)){
-                if(File.Exists(receipt)&&new FileInfo(receipt).Length==40)hash=File.ReadAllText(receipt);
-                else{
-                    string content=Encoding.ASCII.GetString(Fetch(url+".sha1",allowed,4096)).Trim();
-                    var m=Regex.Match(content,@"\A([a-fA-F0-9]{40})(?:\s|$)");
-                    if(!m.Success)throw new IOException("Checksum Maven inválido: "+coord);
-                    hash=m.Groups[1].Value.ToLowerInvariant();
-                }
+                string content=Encoding.ASCII.GetString(TrustedFetch(root,"maven-sha1",url+".sha1",allowed,4096,token)).Trim();
+                var m=Regex.Match(content,@"\A([a-fA-F0-9]{40})(?:\s|$)");
+                if(!m.Success)throw new IOException("Checksum Maven inválido: "+coord);
+                hash=m.Groups[1].Value.ToLowerInvariant();
             }
             hash=hash.ToLowerInvariant();
             long? size=lib.TryGetValue("size",out raw)?(long?)Convert.ToInt64(raw):null;

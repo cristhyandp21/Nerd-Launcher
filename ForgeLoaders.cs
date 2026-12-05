@@ -74,11 +74,11 @@ internal static partial class Vanilla
             if(!Regex.IsMatch(hash,@"\A[a-f0-9]{40}\z")||!Valid(path,hash,null))throw new IOException("Hash da saída "+key+" não confere.");
         }
     }
-    private static bool ReceiptMatches(string receipt,string jarHash,string[] generated)
+    private static bool ReceiptMatches(string root,string purpose,string jarHash,string[] generated)
     {
         try{
-            if(!File.Exists(receipt)||new FileInfo(receipt).Length>4096)return false;
-            var lines=File.ReadAllLines(receipt);
+            var bytes=ReadTrusted(root,purpose,4096);if(bytes==null)return false;
+            var lines=Utf8.GetString(bytes).Split('\n');
             return lines.Length==generated.Length+1&&lines[0]==jarHash&&generated.Select((p,i)=>File.Exists(p)&&FileSha256(p)==lines[i+1]).All(x=>x);
         }catch(IOException){return false;}
     }
@@ -88,7 +88,7 @@ internal static partial class Vanilla
             WorkingDirectory=install,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true
         };
         foreach(string variable in new[]{"_JAVA_OPTIONS","JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS"})start.EnvironmentVariables.Remove(variable);
-        using(var output=new StreamWriter(Path.Combine(install,"nerd-installer.log"),false,Utf8))
+        using(var output=new StreamWriter(SafePath(install,"nerd-installer.log"),false,Utf8))
         using(var process=new Process{StartInfo=start}){
             long written=0;
             DataReceivedEventHandler log=(s,e)=>{
@@ -110,6 +110,18 @@ internal static partial class Vanilla
             }catch{try{if(!process.HasExited){process.Kill();process.WaitForExit();}}catch(InvalidOperationException){}throw;}
         }
     }
+    private static void VerifyProcessorLibraries(object[] processorLibraries,string install,string[] allowed,CancellationToken token)
+    {
+        if(processorLibraries.Length>250)throw new IOException("Lista de processadores inválida.");
+        foreach(var raw in processorLibraries){
+            token.ThrowIfCancellationRequested();
+            var lib=Object(raw);var spec=Object(Object(lib["downloads"])["artifact"]);
+            string coord=Field(lib,"name"),relative=Field(spec,"path");
+            string expected=coord.EndsWith("@zip",StringComparison.Ordinal)?Path.ChangeExtension(MavenPath(coord.Substring(0,coord.Length-4)),".zip").Replace('\\','/'):MavenPath(coord);
+            if(relative!=expected)throw new IOException("Caminho de biblioteca de processador inválido.");
+            Download(Field(spec,"url"),SafePath(install,"libraries/"+relative),Field(spec,"sha1"),Convert.ToInt64(spec["size"]),allowed,256L*1024*1024,null,token);
+        }
+    }
     internal static LoaderProfile PrepareForgeLoader(string root,string game,string loader,string version,string java,string client,string metadata,Action<string> report,CancellationToken token)
     {
         if(!ForgeFamily(loader)||!CompatibleLoader(loader,game,version))throw new IOException("Versão Forge/NeoForge incompatível com esta etapa.");
@@ -119,13 +131,11 @@ internal static partial class Vanilla
         string artifact=loader=="forge"?game+"-"+version:version;
         string repo=ForgeMaven(loader),url=repo+artifact+"/"+loader+"-"+artifact+"-installer.jar";
         var allowed=new[]{new Uri(repo).Host,"libraries.minecraft.net","maven.minecraftforge.net","maven.neoforged.net"};
-        string installer=Path.Combine(install,"installer.jar"),receipt=Path.Combine(install,"installer.sha1");
-        string hash=File.Exists(receipt)&&new FileInfo(receipt).Length==40?File.ReadAllText(receipt):null;
-        if(!Regex.IsMatch(hash??"",@"\A[a-f0-9]{40}\z")){
-            var checksum=Regex.Match(Encoding.ASCII.GetString(Fetch(url+".sha1",allowed,4096)).Trim(),@"\A([a-fA-F0-9]{40})(?:\s|$)");
-            if(!checksum.Success)throw new IOException("Checksum do instalador ausente.");
-            hash=checksum.Groups[1].Value.ToLowerInvariant();
-        }
+        string installer=SafePath(install,"installer.jar"),receipt=SafePath(install,"installer.sha1");
+        // Never trust an unsigned local receipt to authorize an installer executable.
+        var checksum=Regex.Match(Encoding.ASCII.GetString(TrustedFetch(root,"forge-installer-sha1",url+".sha1",allowed,4096,token)).Trim(),@"\A([a-fA-F0-9]{40})(?:\s|$)");
+        if(!checksum.Success)throw new IOException("Checksum do instalador ausente.");
+        string hash=checksum.Groups[1].Value.ToLowerInvariant();
         Download(url,installer,hash,null,allowed,128L*1024*1024,null,token);AtomicText(receipt,hash);
         Dictionary<string,object> profile,installData;object[] processorLibraries;
         using(var stream=File.OpenRead(installer))using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
@@ -137,31 +147,26 @@ internal static partial class Vanilla
         string main=Field(profile,"mainClass");
         if(Field(profile,"id")!=id||Field(profile,"inheritsFrom")!=game||main!="cpw.mods.bootstraplauncher.BootstrapLauncher")throw new IOException("Formato de perfil Forge/NeoForge não suportado.");
         string[] generated={GeneratedArtifact(installData,"PATCHED",install),GeneratedArtifact(installData,"MC_EXTRA",install)};
-        string outputReceipt=Path.Combine(install,"nerd-processors.sha256");
+        string outputReceipt="forge-generated:"+loader+":"+game+":"+version;
         string installerDigest=FileSha256(installer);
-        if(!ReceiptMatches(outputReceipt,installerDigest,generated)){
+        // Verify every declared processor dependency before allowing the installer to run.
+        VerifyProcessorLibraries(processorLibraries,install,allowed,token);
+        if(!ReceiptMatches(root,outputReceipt,installerDigest,generated)){
             string vanilla=SafePath(install,"versions/"+game);
             Directory.CreateDirectory(vanilla);
-            File.Copy(client,Path.Combine(vanilla,game+".jar"),true);
-            File.Copy(metadata,Path.Combine(vanilla,game+".json"),true);
+            File.Copy(client,SafePath(vanilla,game+".jar"),true);
+            File.Copy(metadata,SafePath(vanilla,game+".json"),true);
             // This is a separate installer sandbox with no personal launcher profiles.
-            AtomicText(Path.Combine(install,"launcher_profiles.json"),"{\"profiles\":{},\"settings\":{}}");
+            AtomicText(SafePath(install,"launcher_profiles.json"),"{\"profiles\":{},\"settings\":{}}");
             report("Instalando "+LoaderName(loader)+" "+version+" em pasta própria.");
+            if(!Valid(installer,hash,null))throw new IOException("Integridade do instalador alterada.");
             RunOfficialInstaller(java,installer,install,report,token);
             if(!File.Exists(SafePath(install,"versions/"+id+"/"+id+".json")))throw new IOException("O instalador não produziu o perfil do cliente.");
             VerifyGenerated(installData,"PATCHED",generated[0]);VerifyGenerated(installData,"MC_EXTRA",generated[1]);
-            AtomicText(outputReceipt,string.Join("\n",new[]{installerDigest}.Concat(generated.Select(FileSha256))));
+            WriteTrusted(root,outputReceipt,Utf8.GetBytes(string.Join("\n",new[]{installerDigest}.Concat(generated.Select(FileSha256)))),4096);
         }
         VerifyGenerated(installData,"PATCHED",generated[0]);VerifyGenerated(installData,"MC_EXTRA",generated[1]);
-        if(processorLibraries.Length>250)throw new IOException("Lista de processadores inválida.");
-        foreach(var raw in processorLibraries){
-            token.ThrowIfCancellationRequested();
-            var lib=Object(raw);var spec=Object(Object(lib["downloads"])["artifact"]);
-            string coord=Field(lib,"name"),relative=Field(spec,"path");
-            string expected=coord.EndsWith("@zip",StringComparison.Ordinal)?Path.ChangeExtension(MavenPath(coord.Substring(0,coord.Length-4)),".zip").Replace('\\','/'):MavenPath(coord);
-            if(relative!=expected)throw new IOException("Caminho de biblioteca de processador inválido.");
-            Download(Field(spec,"url"),SafePath(install,"libraries/"+relative),Field(spec,"sha1"),Convert.ToInt64(spec["size"]),allowed,256L*1024*1024,null,token);
-        }
+        VerifyProcessorLibraries(processorLibraries,install,allowed,token);
         var result=new LoaderProfile{Main=main,Id=id};
         var libs=(object[])profile["libraries"];
         if(libs.Length<1||libs.Length>160)throw new IOException("Bibliotecas Forge/NeoForge inválidas.");

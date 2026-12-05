@@ -14,7 +14,7 @@ internal sealed partial class Dashboard
         accountRoot=root;
         if(testing){accountStore=new AccountStore();return;}
         try{accountStore=AccountStore.Load(accountRoot,data);SyncActiveAccount();}
-        catch(Exception){accountLoadError="Não foi possível ler o registro de contas. Os arquivos existentes foram preservados. Verifique accounts.json e as credenciais antes de continuar.";notice=accountLoadError;}
+        catch(Exception){accountStore=null;microsoftAccount=null;accountLoadError="Não foi possível ler o registro de contas. Os arquivos existentes foram preservados. Verifique accounts.json e as credenciais antes de continuar.";notice=accountLoadError;}
     }
     private void SyncActiveAccount(){
         var active=accountStore==null?null:accountStore.Active;
@@ -70,7 +70,7 @@ internal sealed partial class Dashboard
         details.Controls.Add(LabelText(account.Name,15,Ink,true,Math.Max(110,width-70)));
         bool active=accountStore.ActiveId==account.Id;
         string status=account.Mode=="offline"?"Offline · perfil local":"Microsoft · Minecraft Java";
-        if(account.Mode=="microsoft"&&accountStore.Session(accountRoot,account)==null)status+=" · reconectar";
+        if(account.Mode=="microsoft"&&!accountStore.HasCredential(accountRoot,account))status+=" · reconectar";else if(account.Mode=="microsoft"&&active&&microsoftAccount==null)status+=" · reconectar";
         details.Controls.Add(LabelText(status,10,Muted,false,Math.Max(110,width-70)));
         if(active)details.Controls.Add(LabelText("● Conta ativa",10,OnlineGreen,true));
         var avatar=new PictureBox{Size=new Size(48,48),SizeMode=PictureBoxSizeMode.Normal,Image=AccountAvatarLarge(account),Margin=new Padding(0,4,12,0),BackColor=Nav};

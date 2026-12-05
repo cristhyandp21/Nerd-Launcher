@@ -16,11 +16,11 @@ powershell.exe -NoProfile -File .\build.ps1 -WebViewSdk (Resolve-Path .\dependen
 The build verifies the SDK DLL hashes and compiles source and embedded resources with warnings treated as errors. The output EXE and ZIP are in bin. Use a clean output directory to avoid confusing an older package with a newly compiled one.
 
 ```powershell
-$p = Start-Process -FilePath .\bin\Nerd-Launcher-0.32.1.exe -ArgumentList '--self-test' -WorkingDirectory .\bin -Wait -PassThru
+$p = Start-Process -FilePath .\bin\Nerd-Launcher-0.32.6.exe -ArgumentList '--self-test' -WorkingDirectory .\bin -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Self-test failed: $($p.ExitCode)" }
 ```
 
-Self-tests use simulated accounts and UI fixtures, do not launch a live Minecraft session, and do not publish a release. They exercise UI layout, popup behavior, tray, progress, package handling, and update extraction/rollback. A real Microsoft login, server connection and remote self-update require separate integration tests.
+Self-tests use simulated accounts and UI fixtures, do not launch a live Minecraft session, and do not publish a release. They exercise UI layout, popup behavior, tray, progress and package handling. The 0.32.6 candidate includes --security-self-test and -CompileOnly for isolated review. Signed update installation is enabled with a pinned public key and explicit consent; the isolated replacement/rollback tests passed. Real GitHub end-to-end tests and release approval remain pending. See RELEASE_SIGNING.md.
 
 ## CI
 The Windows workflow checks out the reviewed commit, restores the pinned NuGet package directly from its official HTTPS endpoint, verifies hashes, compiles, runs self-tests, and uploads an unsigned build artifact. It does not publish releases or sign binaries. Actions are pinned by commit SHA. No build cache or untrusted executable input is used. The hosted Windows compiler/OS image can change, so byte-for-byte reproducibility is not claimed.

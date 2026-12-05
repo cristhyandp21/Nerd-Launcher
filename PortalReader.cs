@@ -36,7 +36,7 @@ internal sealed class PortalReader : IDisposable
             CoreWebView2Environment.SetLoaderDllFolderPath(PortalSdk.DirectoryPath);
             loaderConfigured = true;
         }
-        string folder = Path.Combine(root, "portal-web");
+        string folder=Vanilla.SafePath(root,"portal-web");
         var env = await Bounded(CoreWebView2Environment.CreateAsync(null, folder, null), 15000, token);
         var options = env.CreateCoreWebView2ControllerOptions();
         options.IsInPrivateModeEnabled = true;
@@ -64,21 +64,14 @@ internal sealed class PortalReader : IDisposable
         web.NavigationStarting += (s, e) => {
             if (!PortalCatalog.IsOfficial(e.Uri, @"\A/\z") && !PortalCatalog.ServerPage(e.Uri)) e.Cancel = true;
         };
-        // The portal's cards only need the first-party page, its scripts, and their thumbnails.
-        web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-        web.WebResourceRequested += (s, e) =>
-        {
-            Uri uri;
-            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out uri) || uri.Scheme != "https" ||
-                !uri.IsDefaultPort || uri.UserInfo.Length != 0 ||
-                uri.Host != "redenerds.com.br" && e.ResourceContext != CoreWebView2WebResourceContext.Script &&
-                    e.ResourceContext != CoreWebView2WebResourceContext.Stylesheet ||
-                e.ResourceContext == CoreWebView2WebResourceContext.Media ||
-                e.ResourceContext == CoreWebView2WebResourceContext.Font ||
-                e.ResourceContext == CoreWebView2WebResourceContext.Image &&
-                    !uri.AbsolutePath.StartsWith("/assets/novidades/", StringComparison.OrdinalIgnoreCase) &&
-                    !uri.AbsolutePath.StartsWith("/assets/servidores/icons/", StringComparison.OrdinalIgnoreCase))
-                e.Response = env.CreateWebResourceResponse(null, 204, "No Content", "");
+        web.FrameNavigationStarting+=(s,e)=>e.Cancel=true;
+        web.LaunchingExternalUriScheme+=(s,e)=>e.Cancel=true;
+        web.ServerCertificateErrorDetected+=(s,e)=>e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
+        // The embedded browser is a read-only first-party catalog reader.
+        web.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All,CoreWebView2WebResourceRequestSourceKinds.All);
+        web.WebResourceRequested+=(s,e)=>{
+            if(!PortalSdk.ResourceAllowed(e.Request.Uri,e.Request.Method,e.ResourceContext.ToString()))
+                e.Response=env.CreateWebResourceResponse(null,403,"Forbidden","");
         };
     }
 

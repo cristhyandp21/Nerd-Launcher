@@ -1,8 +1,8 @@
 # Code signing policy
 
-**Status: proposed — not yet approved or enabled.** Current public binaries are unsigned.
+**Status: proposed — Foundation request declined; signing not enabled.** Current public binaries are unsigned.
 
-RN Team intends to apply for free code signing through [SignPath.io](https://about.signpath.io/) and [SignPath Foundation](https://signpath.org/). We will add the Foundation's required attribution to the home and download pages only after approval. We do not claim a certificate, endorsement or existing signing service.
+RN Team may reapply for free code signing after wider adoption through [SignPath.io](https://about.signpath.io/) and [SignPath Foundation](https://signpath.org/). We will add the Foundation's required attribution to the home and download pages only after approval. We do not claim a certificate, endorsement or existing signing service.
 
 ## Proposed roles
 
@@ -20,6 +20,6 @@ RN Team intends to apply for free code signing through [SignPath.io](https://abo
 5. Verify the returned Authenticode signature and certificate chain; package only the verified output, publish the release and check the public download.
 6. Never publish credentials, bypass origin verification, sign another project's executable, or sign on every push automatically. Revoke/report suspected compromise and cooperate with investigations.
 
-The existing GitHub updater verifies the SHA-256 provided by GitHub and the executable's version metadata. It does not independently verify a publisher signature yet. Before distributing signed updates, add publisher/signature validation and test the full update/rollback flow. Release publishing requires explicit maintainer authorization.
+Older GitHub updaters verify the SHA-256 provided by GitHub and the executable's version metadata, but not an independent publisher signature. In the 0.32.2 review candidate, executable update installation is suspended. Before distributing signed updates, add publisher/signature validation and test the full update/rollback flow. Release publishing requires explicit maintainer authorization.
 
 [Privacy policy](PRIVACY.md) · [Security](SECURITY.md) · [Foundation terms](https://signpath.org/terms)

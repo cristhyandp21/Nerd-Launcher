@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -41,7 +41,7 @@ internal static partial class Vanilla
 
     private static void AtomicText(string path, string value)
     {
-        var temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
+        RejectLinkedPath(path); var temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
         try { File.WriteAllText(temp, value, Utf8); Commit(temp, path); }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
@@ -49,49 +49,38 @@ internal static partial class Vanilla
     private static Dictionary<string, object> ReadMetadata(string root, string version, string[] existing, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var path = Path.Combine(root, version + ".json");
-        var receipt = path + ".sha1";
-        var hash = File.Exists(receipt) && new FileInfo(receipt).Length == 40 ? File.ReadAllText(receipt) : "";
-        var catalog = Path.Combine(root, "release-catalog.json");
-        Dictionary<string, object> record = null;
-        if (File.Exists(catalog) && new FileInfo(catalog).Length <= 8 * 1024 * 1024)
-        {
-            try { record = ReleaseRecord(File.ReadAllBytes(catalog), version); }
-            catch (ArgumentException) { }
-            catch (InvalidOperationException) { }
-            catch (InvalidDataException) { }
-            catch (KeyNotFoundException) { }
-            catch (InvalidCastException) { }
+        var path=SafePath(root,version+".json");
+        var candidates=existing.Select(dir=>SafePath(dir,"versions/"+version+"/"+version+".json")).ToArray();
+        string hash,url;
+        // Only an immutable built-in hash or an official catalog sealed for this Windows user authorizes a manifest.
+        // The display cache and old local .sha1 receipts are never trust roots.
+        if(OfflineMetadata.TryGetValue(version,out hash)&&(Valid(path,hash,null)||candidates.Any(candidate=>Valid(candidate,hash,null)))){
+            url="https://piston-meta.mojang.com/v1/packages/"+hash+"/"+version+".json";
+        }else{
+            var bytes=TrustedFetch(root,"vanilla-version:"+version,Manifest,MojangMeta,8*1024*1024,token);
+            var record=ReleaseRecord(bytes,version);
+            if(record==null)throw new IOException("Versão ausente no catálogo oficial da Mojang.");
+            hash=Field(record,"sha1");url=Field(record,"url");
+            AtomicText(SafePath(root,"release-catalog.json"),Utf8.GetString(bytes));
         }
-        if (record != null) hash = Field(record, "sha1");
-        if (!Regex.IsMatch(hash, @"\A[0-9a-f]{40}\z") || !Valid(path, hash, null))
-        {
-            var candidates = existing.Select(dir => Path.Combine(dir, "versions", version, version + ".json")).ToArray();
-            string pinned;
-            string url;
-            if (record != null) url = Field(record, "url");
-            else if (OfflineMetadata.TryGetValue(version, out pinned) && candidates.Any(candidate => Valid(candidate, pinned, null)))
-            {
-                hash = pinned;
-                url = "https://piston-meta.mojang.com/v1/packages/" + hash + "/" + version + ".json";
-            }
-            else
-            {
-                var bytes = Fetch(Manifest, MojangMeta, 8 * 1024 * 1024);
-                record = ReleaseRecord(bytes, version);
-                if (record == null) throw new IOException("Versão ausente no catálogo de releases da Mojang.");
-                hash = Field(record, "sha1");
-                url = Field(record, "url");
-                AtomicText(catalog, Utf8.GetString(bytes));
-            }
-            Download(url, path, hash, null, MojangMeta, 2 * 1024 * 1024, candidates, token);
-            AtomicText(receipt, hash);
-        }
-        if (new FileInfo(path).Length > 2 * 1024 * 1024) throw new InvalidDataException("Manifesto de versão muito grande.");
-        var details = Json(File.ReadAllBytes(path));
-        if (Field(details, "id") != version || Field(details, "type") != "release" || Field(details, "mainClass") != "net.minecraft.client.main.Main")
-            throw new InvalidDataException("O manifesto não corresponde ao Minecraft Vanilla " + version + ".");
+        Download(url,path,hash,null,MojangMeta,2*1024*1024,candidates,token);
+        byte[] verified=ReadVerifiedMetadata(path,hash,2*1024*1024,token);
+        var details=Json(verified);
+        if(Field(details,"id")!=version||Field(details,"type")!="release"||Field(details,"mainClass")!="net.minecraft.client.main.Main")
+            throw new InvalidDataException("O manifesto não corresponde ao Minecraft Vanilla "+version+".");
         return details;
+    }
+
+    private static byte[] ReadVerifiedMetadata(string path,string hash,int limit,CancellationToken token)
+    {
+        RejectLinkedPath(path);byte[] bytes;
+        using(var stream=File.OpenRead(path)){
+            if(stream.Length>limit)throw new InvalidDataException("Manifesto muito grande.");
+            using(var memory=new MemoryStream()){Copy(stream,memory,limit,token);bytes=memory.ToArray();}
+        }
+        using(var sha=System.Security.Cryptography.SHA1.Create())
+            if(Hex(sha.ComputeHash(bytes))!=hash)throw new InvalidDataException("Manifesto alterado após verificação.");
+        return bytes;
     }
 
     private static Dictionary<string, object> ReleaseRecord(byte[] bytes, string version)
