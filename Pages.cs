@@ -31,20 +31,20 @@ internal sealed partial class Dashboard
             var card = Card(Math.Min(760, WidthForPage));
             var instanceDetails=Column(); instanceDetails.Controls.Add(LabelText(instance.Name,15,Ink,true,card.Width-124));
             instanceDetails.Controls.Add(LabelText("Minecraft " + instance.GameVersion + "   ·   "+Vanilla.LoaderName(instance.Loader)+" "+(instance.LoaderVersion??"")+"   ·   " +
-                instance.Memory.ToString("N0") + " MiB   ·   " + (ready ? "Instalada" : "A instalar"), 10, ready ? Blue : Muted,false,card.Width-124)); card.Controls.Add(Row(new InstanceLogo(grass),instanceDetails));
+                (string.IsNullOrEmpty(instance.PackVersion)?"":"Modrinth "+instance.PackVersion+" · ")+instance.Memory.ToString("N0") + " MiB   ·   " + (ready ? "Instalada" : "A instalar"), 10, ready ? Blue : Muted,false,card.Width-124)); card.Controls.Add(Row(InstanceIcon(instance),instanceDetails));
             card.Controls.Add(Row(Btn(ready ? "▶ Jogar" : "Instalar", () => Play(instance, ready), true),
                 Btn("Editar versão e perfil", () => Edit(instance)),
-                ready ? Btn("Reparar arquivos", () => Play(instance, false)) : Btn("Instalar e jogar", () => Play(instance)),
+                ready ? Btn(string.IsNullOrEmpty(instance.PackReleaseId)?"Reparar arquivos":"Reparar Minecraft/loader", () => Play(instance, false)) : Btn("Instalar e jogar", () => Play(instance)),
                 Btn("Abrir pasta", () => OpenFolder(Path.Combine(root, "instances", instance.GameVersion, instance.Id)))));
             card.Controls.Add(Row(
                 Btn("Duplicar perfil", () =>
                 {
-                    data.Instances.Add(new Instance { GameVersion = instance.GameVersion, Loader=instance.Loader,LoaderVersion=instance.LoaderVersion, Id = Guid.NewGuid().ToString("N"), Name = (instance.Name.Length > 40 ? instance.Name.Substring(0, 40) : instance.Name) + " (cópia)", Memory = instance.Memory });
+                    if(busy)return; if(!string.IsNullOrEmpty(instance.PackReleaseId)){PopupMessage(this,"Para duplicar um modpack, instale novamente a partir do catálogo em outra versão.");return;} data.Instances.Add(new Instance { GameVersion = instance.GameVersion, Loader=instance.Loader,LoaderVersion=instance.LoaderVersion, Id = Guid.NewGuid().ToString("N"), Name = (instance.Name.Length > 40 ? instance.Name.Substring(0, 40) : instance.Name) + " (cópia)", Memory = instance.Memory });
                     Save("Instâncias");
                 }),
                 Btn("Remover", () =>
                 {
-                    if (PopupMessage(this, "Remover da biblioteca? Os saves continuarão na pasta da instância.",
+                    if(busy)return; if (PopupMessage(this, "Remover da biblioteca? Os saves continuarão na pasta da instância.",
                         "Remover perfil", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     data.Instances.Remove(instance);
                     Save("Instâncias");
@@ -54,7 +54,7 @@ internal sealed partial class Dashboard
     }
 
     private void Edit(Instance source)
-    {
+    { if(busy)return;
         var fields = Column();
         using (var dialog = Dialog(source == null ? "Criar instância" : "Editar instância", fields))
         {
@@ -65,7 +65,7 @@ internal sealed partial class Dashboard
             fields.Controls.Add(LabelText("Configure a versão, o loader e a memória do Minecraft.", 11, Muted, false, 520));
             Field(fields, "Nome da instância", name);
             var versions = VersionPicker(dialog, fields, source == null ? Vanilla.DefaultVersion : source.GameVersion);
-            ComboBox loader,loaderVersion;LoaderPicker(dialog,fields,versions,source,out loader,out loaderVersion); Field(fields, "RAM máxima (MiB)", ram);
+            ComboBox loader,loaderVersion;LoaderPicker(dialog,fields,versions,source,out loader,out loaderVersion); if(source!=null&&!string.IsNullOrEmpty(source.PackReleaseId)){versions.Enabled=false;loader.Enabled=false;loaderVersion.Enabled=false;} Field(fields, "RAM máxima (MiB)", ram);
             fields.Controls.Add(LabelText("Cada versão mantém sua própria pasta de mundos.", 9, Muted, false, 365));
             bool installNow = false;
             Instance saved = null;
@@ -76,7 +76,7 @@ internal sealed partial class Dashboard
                     PopupMessage(dialog, "Informe o nome e use RAM em múltiplos de 256 MiB.");
                     return;
                 }
-                string kind=loader.SelectedIndex==1?"fabric":loader.SelectedIndex==2?"quilt":loader.SelectedIndex==0?null:loader.SelectedIndex==3?"forge":"neoforge";string selected=kind==null?null:loaderVersion.SelectedItem as string;if(!Vanilla.CompatibleLoader(kind,versions.SelectedItem as string,selected)){PopupMessage(dialog,"Selecione um loader disponível e uma versão oficial.");return;} if(source!=null&&(source.Loader??"")!=(kind??"")){PopupMessage(dialog,"Crie uma nova instância para trocar o tipo de loader e preservar seus mundos.");return;} var instance = source ?? new Instance { Id = Guid.NewGuid().ToString("N") };
+                string kind=loader.SelectedIndex==1?"fabric":loader.SelectedIndex==2?"quilt":loader.SelectedIndex==0?null:loader.SelectedIndex==3?"forge":"neoforge";string selected=kind==null?null:loaderVersion.SelectedItem as string;if(!Vanilla.CompatibleLoader(kind,versions.SelectedItem as string,selected)){PopupMessage(dialog,"Selecione um loader disponível e uma versão oficial.");return;} if(source!=null&&!string.IsNullOrEmpty(source.PackReleaseId)&&(source.GameVersion!=(string)versions.SelectedItem||source.Loader!=kind||source.LoaderVersion!=selected)){PopupMessage(dialog,"A versão de um modpack é definida pelo seu manifesto. Instale outra versão pelo catálogo.");return;} if(source!=null&&(source.Loader??"")!=(kind??"")){PopupMessage(dialog,"Crie uma nova instância para trocar o tipo de loader e preservar seus mundos.");return;} var instance = source ?? new Instance { Id = Guid.NewGuid().ToString("N") };
                 instance.GameVersion = (string)versions.SelectedItem; instance.Loader=kind;instance.LoaderVersion=selected;
                 instance.Name = name.Text.Trim();
                 instance.Memory = (int)ram.Value;
@@ -363,7 +363,7 @@ internal sealed partial class Dashboard
         signingIn = true;
         bool completed = false;
         try {
-            var fields = Column();
+    var fields = Column();
             using (var dialog = Dialog("Entrar com Microsoft", fields))
             {
                 dialog.ClientSize = new Size(600, 320);

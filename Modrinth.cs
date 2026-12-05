@@ -156,17 +156,17 @@ internal sealed partial class Dashboard
             Field(fields, "Versão do modpack", versions);
             var status = LabelText("Consultando versões publicadas…", 10, Muted, false, 505);
             fields.Controls.Add(status);
-            var choose = Btn("Baixar .mrpack", () => dialog.DialogResult = DialogResult.OK, true);
+            bool launchAfter=false; var choose = Btn("Instalar modpack", () => {launchAfter=false;dialog.DialogResult=DialogResult.OK;}, true); var play=Btn("Instalar e jogar",()=>{launchAfter=true;dialog.DialogResult=DialogResult.OK;});play.Enabled=false;
             choose.Enabled = false;
             var close = Btn("Fechar", () => dialog.DialogResult = DialogResult.Cancel);
-            fields.Controls.Add(Row(choose, close));
+            fields.Controls.Add(LabelText("Mods executam código de terceiros. Instale apenas pacotes em que confia. Arquivos opcionais não serão instalados.",10,Muted,false,505)); fields.Controls.Add(Row(choose, play, close));
             dialog.CancelButton = close;
             PackRelease[] releases = new PackRelease[0];
             DateTime? cached = null;
             versions.SelectedIndexChanged += (s, e) =>
             {
                 var release = versions.SelectedItem as PackRelease;
-                choose.Enabled = release != null;
+                choose.Enabled = play.Enabled = release != null && release.Games.Any(g=>release.Loaders.Any(l=>new[]{"fabric","quilt","forge","neoforge","minecraft"}.Contains(l)&&Vanilla.LoaderGameSupported(l,g)));
                 if (release == null) return;
                 status.Text = "Minecraft " + string.Join(", ", release.Games) + "   ·   " +
                     (release.Size / 1048576d).ToString("0.##") + " MiB   ·   SHA-512" +
@@ -192,28 +192,67 @@ internal sealed partial class Dashboard
                 catch (Exception ex) { if (!dialog.IsDisposed && dialog.Visible) status.Text = ErrorText(ex); }
             };
             if (dialog.ShowDialog(this) == DialogResult.OK && versions.SelectedItem is PackRelease)
-                DownloadPack(pack, (PackRelease)versions.SelectedItem);
+                InstallModpack(pack, (PackRelease)versions.SelectedItem, launchAfter);
         }
     }
 
-    private async void DownloadPack(Pack pack, PackRelease release)
+    private async void InstallModpack(Pack pack, PackRelease release,bool launchAfter)
     {
-        if (busy) return;
+        if (busy) return; var installed=data.Instances.FirstOrDefault(i=>i.PackProjectId==pack.Id&&i.PackReleaseId==release.Id); if(installed!=null){Play(installed,launchAfter);return;}
         var operation = new CancellationTokenSource();
         busy = canCancel = true;
         preparation = operation;
         activity = "Baixando " + pack.Title + " " + release.Number + "…";
-        BeginHomeTransfer(pack.Title); if(current!="Início")Go("Downloads"); else if(homeTransfer!=null)viewport.ScrollControlIntoView(homeTransfer);
+        Instance created=null; bool saved=false; string id=Guid.NewGuid().ToString("N"); var memory=data.Memory;var java=data.Java;var player=data.Nickname; BeginHomeTransfer(pack.Title); if(current!="Início")Go("Downloads"); else if(homeTransfer!=null)viewport.ScrollControlIntoView(homeTransfer);
         IProgress<string> progress = new Progress<string>(value => {
             if (preparation != operation || operation.IsCancellationRequested) return;
             activity = value; UpdateActivityView();
         });
         try
         {
-            string path = await Task.Run(() => Vanilla.SavePack(root, pack, release, progress.Report, operation.Token));
-            activity = "Download verificado: " + Path.GetFileName(path);
+            created = await Task.Run(() => {
+                var path=Vanilla.SavePack(root,pack,release,progress.Report,operation.Token);
+                var profile=Vanilla.InstallPackFiles(root,path,pack,release,id,memory,progress.Report,operation.Token);
+                try{
+                    byte[] icon=pack.IconBytes??PackIcons.Load(root,pack);
+                    if(icon!=null&&icon.Length<=512*1024){string dir=Path.Combine(root,"instance-icons");Directory.CreateDirectory(dir);File.WriteAllBytes(Path.Combine(dir,id+".png"),icon);}
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+                return profile;
+            });
+            // Save the new profile even if the game preparation fails, so it can be retried without reinstalling mods.
+            data.Instances.Insert(0,created);
+            try{PersistTrayPreferences();saved=true;}catch{data.Instances.Remove(created);throw;}
+            await Task.Run(()=>Vanilla.Prepare(root,player,memory,java,progress.Report,created.Id,created.GameVersion,operation.Token,null,created.Loader,created.LoaderVersion));
+            activity = "Modpack instalado: "+created.Name;
         }
-        catch (Exception ex) { activity = operation.IsCancellationRequested ? "Download cancelado." : ErrorText(ex); }
-        finally { busy = canCancel = false; preparation = null; operation.Dispose(); if (current == "Downloads") Go(current); EndHomeTransfer(true); }
+        catch (Exception ex) { activity = operation.IsCancellationRequested ? "Instalação cancelada." : ErrorText(ex); }
+        finally { bool start=saved&&launchAfter&&!operation.IsCancellationRequested&&activity.StartsWith("Modpack instalado:"); busy = canCancel = false; preparation = null; operation.Dispose(); if(saved||current=="Downloads") Go(current); EndHomeTransfer(true); if(start)Play(created); }
     }
+
+    private Image InstanceArt(Instance instance)
+    {
+        if(string.IsNullOrEmpty(instance.PackProjectId))return grass;
+        try{
+            string path=Path.Combine(root,"instance-icons",instance.Id+".png");
+            if(!File.Exists(path)||new FileInfo(path).Length>512*1024)return grass;
+            using(var stream=File.OpenRead(path))using(var image=Image.FromStream(stream,false,true)){
+                if(image.Width<=192&&image.Height<=192)return new Bitmap(image);
+            }
+        }catch(ArgumentException){}catch(IOException){}catch(UnauthorizedAccessException){}
+        return grass;
+    }
+    private Control InstanceIcon(Instance instance)
+    {
+        Image image=InstanceArt(instance);var icon=new InstanceLogo(image);
+        if(image!=grass)icon.Disposed+=(s,e)=>image.Dispose();
+        return icon;
+    }
+    private Control RecentInstance(Instance instance)
+    {
+        Image image=InstanceArt(instance);
+        var card=Feature(instance.Name,Vanilla.LoaderName(instance.Loader)+" · "+instance.GameVersion,image,RecentCardWidth,()=>Play(instance),"▶ Jogar",RecentCardHeight);
+        if(image!=grass)card.Disposed+=(s,e)=>image.Dispose();
+        return card;
+    }
+
 }

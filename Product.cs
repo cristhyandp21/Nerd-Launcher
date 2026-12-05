@@ -13,7 +13,7 @@ public sealed class Instance
 {
     public Instance() { GameVersion = Vanilla.DefaultVersion; }
     public string GameVersion { get; set; } public string Loader { get; set; } public string LoaderVersion { get; set; }
-    public string Id { get; set; }
+    public string Id { get; set; } public string PackProjectId { get; set; } public string PackReleaseId { get; set; } public string PackVersion { get; set; }
     public string Name { get; set; }
     public int Memory { get; set; }
 }

@@ -33,7 +33,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); test.TestLoaderPicker(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); test.TestLoaderPicker(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -496,7 +496,7 @@ internal sealed partial class Dashboard : Form
         if(data.Instances.Count>0){
             var cards=Row();cards.WrapContents=true;cards.MaximumSize=new Size(leftWidth,0);
             foreach(var instance in data.Instances.Take(3))
-                cards.Controls.Add(Feature(instance.Name,Vanilla.LoaderName(instance.Loader)+" · "+instance.GameVersion,grass,RecentCardWidth,()=>Play(instance),"▶ Jogar",RecentCardHeight));
+                cards.Controls.Add(RecentInstance(instance));
             left.Controls.Add(cards);
         }
         HomeTransfers(left,leftWidth); QuickAccess(left,leftWidth); HomeServers(left,leftWidth);

@@ -1,4 +1,4 @@
-# Loader support (0.29.0 development)
+﻿# Loader support (0.29.0 development)
 
 The launcher now supports selecting and preparing independent Vanilla, Fabric, Quilt, Forge and NeoForge instances. This is a development build, not a stable release or a claim of in-game compatibility.
 
@@ -24,4 +24,4 @@ This does not import game files or instances from CurseForge or the official Min
 
 ## Limitations
 
-Full .mrpack installation, CurseForge API integration, server-specific modpack installation and differential modpack updates remain pending. The server Play buttons must not suggest that a modpack can be installed until its official version and dependencies are available. The current implementation does not download individual mods automatically. The public 0.28.0 release is unchanged.
+Supported .mrpack installation is now implemented in 0.30.0; see MODPACKS.md. CurseForge API integration, server-specific modpack installation and differential modpack updates remain pending. The server Play buttons must not suggest that a modpack can be installed until its official version and dependencies are available. The current implementation does not download individual mods automatically. The public 0.28.0 release is unchanged.

@@ -6,16 +6,16 @@ Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team 
 
 ## Current status
 
-The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.29.0** with privacy, build-integrity improvements and initial mod loader preparation. The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
+The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.30.0** with privacy, build-integrity improvements and initial mod loader preparation. The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
 
 Implemented:
 - Minecraft Vanilla installation, Java runtime selection and isolated game instances.
 - Microsoft browser sign-in using OAuth authorization code with PKCE, plus local offline profiles for local play. Microsoft authentication is needed for authenticated online play.
-- Modrinth search, release selection and .mrpack archive downloads (not full modpack installation).
+- Modrinth search, release selection and installation of supported .mrpack client modpacks. See [modpack installation](MODPACKS.md).
 - Rede Nerds server directory, live status and news, with optional automatic network refreshes in the development build.
 - Account avatar and skin management, Windows notification-area menu and GitHub Releases update checks.
 
-Initial loader preparation is implemented for Fabric, Quilt, Forge (Minecraft 1.20.1) and NeoForge (Minecraft 1.21.1). Real loader library and processor tests passed; in-game launch has not been verified end-to-end. See [loader support](LOADERS.md). Full automatic modpack installation, automatic server modpack launch, CurseForge API integration and differential modpack updates are not implemented. The launcher does not distribute Minecraft game binaries or modpacks in its own ZIP.
+Initial loader preparation is implemented for Fabric, Quilt, Forge (Minecraft 1.20.1) and NeoForge (Minecraft 1.21.1). Real loader library and processor tests passed; in-game launch has not been verified end-to-end. See [loader support](LOADERS.md). Automatic server modpack launch, CurseForge API integration and differential modpack updates are not implemented. The launcher does not distribute Minecraft game binaries or modpacks in its own ZIP.
 
 ## Download and install
 

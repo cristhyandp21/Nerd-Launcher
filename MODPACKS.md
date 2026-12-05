@@ -1,0 +1,13 @@
+# Modrinth modpack installation (0.30.0 development)
+
+Select a modpack in Explore or Quick Access, choose a published release and select Install modpack or Install and play. The launcher downloads and verifies the archive, reads its index, selects the required Minecraft and loader versions, installs client-required files and applies overrides. Optional files are omitted by default; server-only files and server overrides are excluded. Client overrides supersede common overrides. Files that conflict with verified downloaded files are rejected.
+
+New instances are staged in a separate directory before committing. Paths, duplicate files, hashes, download sizes and archive limits are checked; the original archive is verified with SHA-512 and each required file with SHA-1 and SHA-512. Downloads use four parallel workers and a content-addressed cache to reuse complete verified files after interruptions. Only the Modrinth CDN is supported for individual files in this version; packs requiring other hosts are rejected with a clear error. Hashes establish integrity against the manifest, not that third-party mods are safe. Mods run arbitrary third-party code with the game user's privileges; only install trusted packs.
+
+The instance is registered after its pack files are committed, even if subsequent game preparation fails. The game and loader can then be prepared again. Selecting an already registered release reuses its profile rather than overwriting its files. Installing another release creates an independent instance; automatic differential updates and individual mod management are not implemented. The repair action for an installed instance currently verifies Minecraft and its loader, not user-altered modpack files. No existing Minecraft or CurseForge instances are imported.
+
+Initial compatibility follows LOADERS.md: Fabric and Quilt use official profiles, Forge is limited to Minecraft 1.20.1 and NeoForge to 1.21.1. Some other game/loader combinations, archive layouts or download hosts may be unsupported.
+
+Validation: automated synthetic archive tests cover path traversal, reserved paths, client/optional/server selection, overlay precedence, hashes and refusal to overwrite existing instances. A real Modrinth Fabulously Optimized 6.5.0 release (N276l2ON, Minecraft 1.21.1/Fabric 0.19.3) installed 48 JARs and 113 total files in an isolated test directory. The integrated Minecraft preparation also verified 3,890 official assets and generated the correct Fabric launch command. Interactive game launch and connection are not asserted. The public release remains 0.28.0 until the maintainer authorizes publication.
+
+Reference: https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack
