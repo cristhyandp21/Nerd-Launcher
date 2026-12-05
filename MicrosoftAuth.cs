@@ -127,6 +127,7 @@ internal static class MicrosoftAuth
     }
     internal static void TestCallback()
     {
+        AuthReturnPage.Test();
         const string state="synthetic-state";
         const int port=12345;
         string prefix="GET /?state="+state+"&";
@@ -182,9 +183,9 @@ internal static class MicrosoftAuth
                                 if(n>=4&&header[n-4]==13&&header[n-3]==10&&header[n-2]==13&&header[n-1]==10)break;
                             }
                             bool valid=ParseCallback(Encoding.ASCII.GetString(header.ToArray()),new Uri(redirect).Port,state,out code,out error);
-                            string html = valid ? "<html lang='pt-BR'><meta charset='utf-8'><title>Nerd Launcher</title><body><h1>Retorne ao Nerd Launcher</h1><p>Esta janela pode ser fechada. O resultado do login aparece no aplicativo.</p></body></html>" : "<html><body>Solicitacao invalida.</body></html>";
-                            byte[] content = Encoding.UTF8.GetBytes(html);
-                            byte[] response = Encoding.ASCII.GetBytes("HTTP/1.1 " + (valid ? "200 OK" : "400 Bad Request") + "\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: " + content.Length + "\r\n\r\n");
+                            byte[] content=AuthReturnPage.Body(valid,valid&&!String.IsNullOrEmpty(code),valid&&
+                                (String.Equals(error,"access_denied",StringComparison.OrdinalIgnoreCase)||String.Equals(error,"user_cancelled",StringComparison.OrdinalIgnoreCase)));
+                            byte[] response=AuthReturnPage.Headers(valid,content.Length);
                             stream.Write(response, 0, response.Length);
                             stream.Write(content, 0, content.Length);
                         }

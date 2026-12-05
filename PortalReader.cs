@@ -190,10 +190,10 @@ internal sealed class PortalReader : IDisposable
       return {
         News: Array.from(news?.querySelectorAll('a[href]') || []).slice(0,3).map(a=>({
           Title:text(a,'.news-div-title, h3'), Category:text(a,'.news-div-tag'), Date:text(a,'.news-div-date'),
-          Author:text(a,'.author span'), Url:a.href, Thumbnail:thumb(a.querySelector('img.news-img'),1280,720)
+          Author:text(a,'.author span'), Url:a.href, ImageUrl:a.querySelector('img.news-img')?.currentSrc || a.querySelector('img.news-img')?.src || null, Thumbnail:thumb(a.querySelector('img.news-img'),1280,720)
         })),
         Servers:Array.from(servers?.querySelectorAll('a[href]') || []).slice(0,24).map(a=>({
-          Name:text(a,'h3'), Page:a.href, Thumbnail:thumb(a.querySelector('img'),768,768)
+          Name:text(a,'h3'), Page:a.href, ImageUrl:a.querySelector('img')?.currentSrc || a.querySelector('img')?.src || null, Thumbnail:thumb(a.querySelector('img'),768,768)
         })),
         ImagesPending: images.some(img => !img.complete), EmptyNews: /nenhuma (novidade|atualização)|nenhum comunicado/i.test(news?.innerText || ''),
         EmptyServers: /nenhum servidor/i.test(servers?.innerText || '')

@@ -72,7 +72,7 @@ internal sealed partial class Dashboard
     }
     private async void CheckLauncherUpdate(bool manual)
     {
-        if(testing||checkingUpdate||applyingUpdate||IsDisposed||!manual&&(!data.PrivacyAcknowledged||!data.AutoUpdateCheck))return;
+        if(testing||checkingUpdate||applyingUpdate||IsDisposed||!manual&&(!PrivacyAccepted||!data.AutoUpdateCheck))return;
         checkingUpdate=true;signedUpdate=null;updateStatus="Verificando atualizações…";RefreshUpdateUi();
         try{
             updateRelease=await Task.Run(()=>LauncherUpdates.Check());

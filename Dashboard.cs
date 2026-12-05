@@ -17,7 +17,7 @@ internal static class Entry
     {
         if(args.Length>0&&args[0]=="--apply-update")return LauncherUpdates.Apply(args); if(args.Length>0&&args[0]=="--apply-signed-update")return SignedUpdateInstaller.Apply(args);
         if(args.Length==1&&args[0]=="--security-self-test"){
-            try{LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test();Vanilla.TestSecurePaths();Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache();MicrosoftAuth.TestCallback();AccountStore.Test();PortalSdk.TestSecurity();Dashboard.TestGameLogRedaction();return 0;}
+            try{LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test();Vanilla.TestSecurePaths();Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache();MicrosoftAuth.TestCallback();InstanceActivation.Test();AccountStore.Test();PortalSdk.TestSecurity();PortalImages.Test();Dashboard.TestPrivacyRevision();Dashboard.TestGameLogRedaction();return 0;}
             catch(Exception ex){File.WriteAllText("nerd-security-test-error.txt",ex.ToString());return 1;}
         }
         PortalSdk.Register();
@@ -38,7 +38,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test(); Vanilla.TestSecurePaths(); Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache(); MicrosoftAuth.TestCallback(); PortalSdk.TestSecurity(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); test.TestNavigationMotion(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test();UpdateSignature.Test();SignedUpdateInstaller.Test(); Vanilla.TestSecurePaths(); Vanilla.TestRuntimeIntegrity();Vanilla.TestTrustedCache(); MicrosoftAuth.TestCallback();InstanceActivation.Test(); PortalSdk.TestSecurity();PortalImages.Test();Dashboard.TestPrivacyRevision(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); AccountStore.Test(); test.TestMultiAccountsUi(); test.TestNavigationMotion(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -47,8 +47,19 @@ internal static class Entry
         bool first;
         using (var gate = new Mutex(true, @"Local\RNTeam.NerdLauncher", out first))
         {
-            if (!first) { MessageBox.Show("O Nerd Launcher já está aberto."); return 0; }
-            LauncherSplash.ShowIntro(); using (var window = new Dashboard(false)) { SignedUpdateInstaller.SignalHealthy(args); if (window.EnsureAccount()) Application.Run(window); }
+            if(!first){
+                if(!InstanceActivation.Signal(InstanceActivation.Name,3000))
+                    MessageBox.Show("Não foi possível restaurar a janela. Abra o ícone na bandeja do Windows ou encerre a versão anterior do launcher.","Nerd Launcher",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return 0;
+            }
+            using(var activation=InstanceActivation.Create(InstanceActivation.Name)){
+                LauncherSplash.ShowIntro();
+                using(var window=new Dashboard(false))
+                using(var activationTimer=window.ListenForActivation(activation)){
+                    SignedUpdateInstaller.SignalHealthy(args);
+                    if(window.EnsureAccount())Application.Run(window);
+                }
+            }
         }
         return 0;
     }
@@ -189,7 +200,7 @@ internal sealed partial class Dashboard : Form
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
                 Go(current);
-            StartNetwork(); if(data.PrivacyAcknowledged&&data.AutoUpdateCheck)CheckLauncherUpdate(false); Opacity = 1;
+            StartNetwork(); if(PrivacyAccepted&&data.AutoUpdateCheck)CheckLauncherUpdate(false); Opacity = 1;
         };
         viewport.ClientSizeChanged += (sender,e) => QueueResponsiveLayout();
         ClientSizeChanged += (sender,e) => QueueResponsiveLayout();
@@ -346,7 +357,7 @@ internal sealed partial class Dashboard : Form
     }
     internal void Go(string page)
     {
-        if(current!=page)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; bool animate=ShouldAnimatePage(page); RecordNavigation(page); viewport.FinishEntrance(); // Build off-screen.
+        bool changedPage=current!=page;if(changedPage)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; bool animate=ShouldAnimatePage(page); RecordNavigation(page); viewport.FinishEntrance(); // Build off-screen.
         // controls; never render page screenshots over live WinForms controls.
         var body = Column();
         body.Dock = DockStyle.Top;
@@ -387,6 +398,7 @@ internal sealed partial class Dashboard : Form
             }
         }
         if(animate)viewport.BeginEntrance();
+        if(changedPage&&Visible&&IsHandleCreated&&!testing&&PrivacyAccepted&&(page=="Início"||page=="Servidores"))BeginInvoke((Action)StartNetwork);
     }
 
 

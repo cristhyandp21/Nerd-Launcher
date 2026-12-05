@@ -170,6 +170,7 @@ internal sealed partial class Dashboard
     {
         body.Controls.Add(Row(LabelText("Servidores", 24, Ink, true), Btn("+ Adicionar", AddServer, true), Btn("Atualizar rede", UpdateNetwork)));
         body.Controls.Add(LabelText("Os endereços publicados são adicionados à lista Multiplayer das instâncias. Para entrar, use a versão, o modpack e a conta aceitos pelo servidor.", 10, Muted, false, WidthForPage - 30));
+        if(!String.IsNullOrEmpty(portalMessage))body.Controls.Add(LabelText(portalMessage,10,Muted,false,WidthForPage-30));
         OfficialCards(body);
         if (data.Servers.Count == 0) body.Controls.Add(LabelText("Você ainda não adicionou um servidor pessoal."));
         foreach(var server in data.Servers)body.Controls.Add(DetailedServerCard(null,server));
@@ -217,7 +218,7 @@ internal sealed partial class Dashboard
 
     private async void RefreshServers()
     {
-        if (readingServers || testing || IsDisposed || Disposing) return;
+        if (readingServers || testing || !PrivacyAccepted || IsDisposed || Disposing) return;
         var servers = PingTargets();
         if (servers.Length == 0) return;
         nextStatusCheck = DateTime.UtcNow.AddMinutes(5);
@@ -231,7 +232,7 @@ internal sealed partial class Dashboard
                 Parallel.For(0, servers.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, index =>
                 {
                     try { text[index] = ServerStatus.QueryDetails(servers[index],out versions[index],out icons[index]); }
-                    catch (Exception) { text[index] = "Sem resposta"; }
+                    catch (Exception ex) { text[index] = "Sem resposta";PortalLog("status Minecraft: "+ex.GetType().Name); }
                 });
                 return text;
             });

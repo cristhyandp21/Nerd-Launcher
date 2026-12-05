@@ -16,17 +16,27 @@ internal sealed partial class Dashboard
     private readonly CancellationTokenSource portalLifetime = new CancellationTokenSource();
     private readonly System.Windows.Forms.Timer networkTimer = new System.Windows.Forms.Timer { Interval = 60000 };
 
-    private bool networkStarted; private void StartNetwork()
+    private bool networkStarted;
+    private void StartNetwork()
     {
-        if (testing || !data.PrivacyAcknowledged || !data.BackgroundNetwork) return; if(!networkStarted){networkStarted=true;
-        networkTimer.Tick += (sender, e) => {
-            if (!data.BackgroundNetwork || busy || WindowState == FormWindowState.Minimized || current != "Início" && current != "Servidores") return;
-            SyncPortal(false); if(current=="Início")RefreshPopular();
-            if (DateTime.UtcNow >= nextStatusCheck) RefreshServers();
-        };
-        networkTimer.Start(); } RefreshPopular();
-        RefreshServers();
+        if(testing||!PrivacyAccepted||IsDisposed||Disposing||!Visible)return;
+        if(!networkStarted){
+            networkStarted=true;
+            networkTimer.Tick+=(sender,e)=>{
+                if(!PrivacyAccepted||busy||!Visible||WindowState==FormWindowState.Minimized||current!="Início"&&current!="Servidores")return;
+                // Retry an incomplete first foreground load while the page remains open.
+                if(!data.BackgroundNetwork&&!PortalImages.Missing(portal)&&portal.NewsChecked!=0&&portal.ServersChecked!=0&&!PingTargets().Any(s=>!serverResults.ContainsKey(Address(s))))return;
+                SyncPortal(false);
+                if(data.BackgroundNetwork&&current=="Início")RefreshPopular();
+                if(data.BackgroundNetwork&&DateTime.UtcNow>=nextStatusCheck||PingTargets().Any(s=>!serverResults.ContainsKey(Address(s))))RefreshServers();
+            };
+            networkTimer.Start();
+        }
+        // Opening the catalog/status pages is a foreground request disclosed in the mandatory notice.
+        if(current!="Início"&&current!="Servidores")return;
         SyncPortal(false);
+        if(DateTime.UtcNow>=nextStatusCheck||PingTargets().Any(s=>!serverResults.ContainsKey(Address(s))))RefreshServers();
+        if(data.BackgroundNetwork&&current=="Início")RefreshPopular();
     }
 
     private void RefreshNetworkView(){QueueNetworkView();}
@@ -51,8 +61,8 @@ internal sealed partial class Dashboard
 
     private async void SyncPortal(bool force)
     {
-        if (syncingPortal || testing || portalLifetime.IsCancellationRequested || !force &&
-            (DateTime.UtcNow < nextPortalAttempt || PortalCatalog.Recent(portal.NewsChecked) && PortalCatalog.Recent(portal.ServersChecked))) return;
+        if (syncingPortal || testing || !PrivacyAccepted || portalLifetime.IsCancellationRequested || !force &&
+            (DateTime.UtcNow < nextPortalAttempt || PortalCatalog.Recent(portal.NewsChecked) && PortalCatalog.Recent(portal.ServersChecked) && !PortalImages.Missing(portal))) return;
         syncingPortal = true;
         nextPortalAttempt = DateTime.UtcNow.AddMinutes(10);
         portalMessage = null;
@@ -66,21 +76,27 @@ internal sealed partial class Dashboard
                 deadline.CancelAfter(TimeSpan.FromSeconds(65));
                 var token = deadline.Token;
                 await reader.Open(Handle, root, token);
-                var home = await reader.Home(token); portal.ImageRevision = 2;
+                var home = await reader.Home(token); portal.ImageRevision = PortalImages.Revision;
+                PortalLog("portal: leitura da pagina concluida");
                 token.ThrowIfCancellationRequested();
                 var articles = PortalCatalog.Articles(home.News);
+                var servers = PortalCatalog.DirectoryEntries(home.Servers);
+                var fallback = PortalImages.Snapshot();
+                foreach(var a in articles){var old=portal.News.FirstOrDefault(x=>x.Url==a.Url)??fallback.News.FirstOrDefault(x=>x.Url==a.Url);if(old!=null)a.Thumbnail=PortalImages.Merge(a.Thumbnail,old.Thumbnail,a.ImageUrl,old.ImageUrl);}
+                foreach(var s in servers){var old=portal.Servers.FirstOrDefault(x=>x.Page==s.Page)??fallback.Servers.FirstOrDefault(x=>x.Page==s.Page);if(old!=null)s.Thumbnail=PortalImages.Merge(s.Thumbnail,old.Thumbnail,s.ImageUrl,old.ImageUrl);}
+                // First publish whatever the browser and persistent cache already supplied.
+                PortalLog("portal: "+articles.Length+" noticias, "+servers.Length+" servidores");
                 if (articles.Length > 0 || home.EmptyNews)
                 {
                     foreach (var item in articles)
                     {
                         var previous = portal.News.FirstOrDefault(n => n.Url == item.Url);
-                        if (previous != null && item.Thumbnail == null) item.Thumbnail = previous.Thumbnail;
+                        if(previous!=null&&item.ImageUrl==null)item.ImageUrl=previous.ImageUrl;
                     }
                     portal.News = articles;
                     portal.NewsChecked = PortalCatalog.Now;
                     changed = true;
                 }
-                var servers = PortalCatalog.DirectoryEntries(home.Servers);
                 if (servers.Length > 0 || home.EmptyServers)
                 {
                     foreach (var server in servers)
@@ -90,13 +106,22 @@ internal sealed partial class Dashboard
                         PortalCatalog.SetConnection(server, previous.Address, previous.ComingSoon);
                         server.Pack = previous.Pack;
                         server.DetailsChecked = previous.DetailsChecked;
-                        if (server.Thumbnail == null) server.Thumbnail = previous.Thumbnail;
+                        if(server.ImageUrl==null)server.ImageUrl=previous.ImageUrl;
                     }
                     portal.Servers = PortalCatalog.IncludeConfiguredServers(servers);
                     changed = true;
                     // Save the headlines immediately, even when a server detail page is slow or unavailable.
                     SavePortal();
                     RefreshNetworkView();
+                    if(PingTargets().Any(s=>!serverResults.ContainsKey(Address(s))))RefreshServers();
+                // Independent bounded HTTP image requests, only to approved public asset URLs.
+                // A denied request is not retried in this cycle and no cookies or credentials are copied.
+                if(PortalImages.Missing(portal)){
+                    await PortalImages.Recover(portal.News,portal.Servers,token,PortalLog);
+                    changed=true;
+                    if(PortalImages.Missing(portal))portalMessage="Algumas imagens indisponíveis; nova tentativa com a página aberta.";
+                }
+
                     foreach (var server in servers.OrderBy(s => s.DetailsChecked))
                     {
                         if (!force && PortalCatalog.Recent(server.DetailsChecked)) continue;
@@ -108,29 +133,44 @@ internal sealed partial class Dashboard
                             server.Pack = PortalCatalog.ValidPack(details.Pack) ? details.Pack : null;
                             server.DetailsChecked = PortalCatalog.Now;
                         }
-                        catch (IOException) { }
-                        catch (TimeoutException) { }
+                        catch (IOException ex) {PortalLog("ficha do servidor: "+ex.GetType().Name);}
+                        catch (TimeoutException) {PortalLog("ficha do servidor: timeout");}
                     }
                     bool allDetailsRead = servers.All(s => PortalCatalog.Recent(s.DetailsChecked));
                     portal.ServersChecked = allDetailsRead ? PortalCatalog.Now : 0;
                     if (!allDetailsRead) portalMessage = "Algumas fichas de servidor aguardam atualização.";
                 }
+                if(servers.Length==0&&!home.EmptyServers&&PortalImages.Missing(portal)){await PortalImages.Recover(portal.News,portal.Servers,token,PortalLog);changed=true;}
+                PortalLog("portal: imagens pendentes="+PortalImages.Missing(portal));
             }
         }
-        catch (OperationCanceledException) { if (!portalLifetime.IsCancellationRequested) portalMessage = "A consulta ao site demorou para responder."; }
-        catch (Exception) { portalMessage = "Site indisponível para sincronização."; }
+        catch (OperationCanceledException) { if (!portalLifetime.IsCancellationRequested){portalMessage="A consulta ao site demorou para responder; exibindo dados salvos.";PortalLog("portal: timeout");} }
+        catch (Exception ex) { portalMessage="Site indisponível; exibindo dados salvos.";PortalLog("portal: "+ex.GetType().Name); }
         finally
         {
             syncingPortal = false;
             if (!portalLifetime.IsCancellationRequested && !IsDisposed && !Disposing)
             {
                 if (changed) SavePortal();
+                if(PortalImages.Missing(portal)&&DateTime.UtcNow<nextPortalAttempt)nextPortalAttempt=DateTime.UtcNow.AddMinutes(5);
                 RefreshNetworkView();
                 if (PingTargets().Any(s => !serverResults.ContainsKey(Address(s)))) RefreshServers();
             }
         }
     }
 
+    private static readonly object PortalLogGate=new object();
+    private void PortalLog(string message){
+        if(testing)return;
+        try{
+            lock(PortalLogGate){
+                Directory.CreateDirectory(root);
+                string path=Vanilla.SafePath(root,"nerd-network.log");
+                if(File.Exists(path)&&new FileInfo(path).Length>256*1024)File.WriteAllText(path,"",System.Text.Encoding.UTF8);
+                File.AppendAllText(path,DateTime.UtcNow.ToString("o")+" "+message+Environment.NewLine,System.Text.Encoding.UTF8);
+            }
+        }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
+    }
     private void SavePortal()
     {
         try { portal.Save(root); }
@@ -207,7 +247,7 @@ internal sealed partial class Dashboard
         owner.Controls.Add(Row(LabelText("Novidades", 17, Ink, true),
             Btn("Ver todas no site ↗", () => OpenUrl(PortalCatalog.NewsPage)),
             Btn("Atualizar", () => SyncPortal(true))));
-        string freshness = portal.NewsChecked == 0 ? "Edição incluída de 04/12/2026" :
+        string freshness = portal.NewsChecked == 0 ? "Catálogo de reserva / dados salvos" :
             "Última leitura em " + new DateTime(portal.NewsChecked, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM HH:mm");
         owner.Controls.Add(LabelText(syncingPortal ? "Atualizando pelo site da Rede Nerds…" :
             string.IsNullOrEmpty(portalMessage) ? freshness : portalMessage + " " + freshness + ".", 9, Muted, false, width - 20));

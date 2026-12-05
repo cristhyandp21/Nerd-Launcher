@@ -89,7 +89,7 @@ internal sealed partial class Dashboard
                 if(newsChanged)ReplaceSection(homeNewsSection,()=>NewsCards(homeNewsSection,homeSectionWidth));
             }finally{if(page!=null)page.ResumeLayout(true);}
             viewport.RefreshMetrics();viewport.ScrollTo(scroll);
-        }else if(catalogChanged||statusChanged){
+        }else if(catalogChanged||statusChanged||newsChanged){
             int scroll=viewport.Position;Go(current);viewport.ScrollTo(scroll);
         }
         serverCatalogStamp=catalog;serverStatusStamp=status;newsStamp=news;

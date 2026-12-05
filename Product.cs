@@ -29,7 +29,7 @@ public sealed class Preferences
 {
     public string Nickname { get; set; }
     public string AccountMode { get; set; }
-    public string CloseBehavior { get; set; } public bool AutoUpdateCheck { get; set; } public bool PrivacyAcknowledged { get; set; } public bool BackgroundNetwork { get; set; } public bool AllowAvatarLookup { get; set; }
+    public string CloseBehavior { get; set; } public bool AutoUpdateCheck { get; set; } public bool PrivacyAcknowledged { get; set; } public int PrivacyRevision { get; set; } public bool BackgroundNetwork { get; set; } public bool AllowAvatarLookup { get; set; }
     public string LastPlayedInstanceId { get; set; }
     public string Java { get; set; }
     public int Memory { get; set; }

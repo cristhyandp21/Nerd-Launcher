@@ -14,7 +14,7 @@ public sealed class NetworkArticle
     public string Date { get; set; }
     public string Author { get; set; }
     public string Url { get; set; }
-    public string Thumbnail { get; set; }
+    public string Thumbnail { get; set; } public string ImageUrl {get;set;}
 }
 
 public sealed class NetworkServer
@@ -25,7 +25,7 @@ public sealed class NetworkServer
     public string Pack { get; set; }
     public bool ComingSoon { get; set; }
     public long DetailsChecked { get; set; }
-    public string Thumbnail { get; set; }
+    public string Thumbnail { get; set; } public string ImageUrl {get;set;}
 }
 
 public sealed class PortalCatalog
@@ -161,7 +161,7 @@ public sealed class PortalCatalog
             item.Category = Text(item.Category, 48); item.Author = Text(item.Author, 50);
             DateTime date;
             item.Date = DateTime.TryParseExact(item.Date, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out date) ? item.Date : "";
-            item.Thumbnail = Thumbnail(item.Thumbnail);
+            item.Thumbnail = Thumbnail(item.Thumbnail);item.ImageUrl=PortalImages.Source(item.ImageUrl);
             articles.Add(item);
             if (articles.Count == 3) break;
         }
@@ -180,7 +180,7 @@ public sealed class PortalCatalog
             SetConnection(item, item.Address, item.ComingSoon);
             if (item.DetailsChecked < 0 || item.DetailsChecked > Now) item.DetailsChecked = 0;
             if (!ValidPack(item.Pack)) item.Pack = null;
-            item.Thumbnail = Thumbnail(item.Thumbnail);
+            item.Thumbnail = Thumbnail(item.Thumbnail);item.ImageUrl=PortalImages.Source(item.ImageUrl);
             result.Add(item);
         }
         return result.ToArray();
@@ -188,9 +188,9 @@ public sealed class PortalCatalog
 
     internal static PortalCatalog Load(string root)
     {
-        string path = Path.Combine(root, "rede-nerds.json");
         try
         {
+            string path=Vanilla.SafePath(root,"rede-nerds.json");
             var file = new FileInfo(path);
             if (file.Exists && file.Length <= CacheLimit)
             {
@@ -199,11 +199,14 @@ public sealed class PortalCatalog
                 {
                     cached.News = Articles(cached.News);
                                         cached.Servers = DirectoryEntries(cached.Servers);
-                    if (cached.ImageRevision != 2) { cached.NewsChecked = 0; cached.ServersChecked = 0; foreach (var item in cached.News) item.Thumbnail = null; foreach (var item in cached.Servers) item.Thumbnail = null; }
+                    if(cached.ImageRevision!=PortalImages.Revision){cached.NewsChecked=cached.ServersChecked=0;cached.ImageRevision=PortalImages.Revision;}
+                    var snapshot=PortalImages.Snapshot();
+                    foreach(var item in cached.News){var prior=snapshot.News.FirstOrDefault(x=>x.Url==item.Url);if(item.Thumbnail==null&&prior!=null)item.Thumbnail=prior.Thumbnail;}
+                    foreach(var item in cached.Servers){var prior=snapshot.Servers.FirstOrDefault(x=>x.Page==item.Page);if(item.Thumbnail==null&&prior!=null)item.Thumbnail=prior.Thumbnail;}
                     if (cached.NewsChecked < 0 || cached.NewsChecked > Now) cached.NewsChecked = 0;
                     if (cached.ServersChecked < 0 || cached.ServersChecked > Now) cached.ServersChecked = 0;
-                    if (cached.News.Length == 0 && cached.NewsChecked == 0) cached.News = Included().News;
-                    if (cached.Servers.Length == 0 && cached.ServersChecked == 0) cached.Servers = Included().Servers;
+                    if (cached.News.Length == 0 && cached.NewsChecked == 0) cached.News = PortalImages.Snapshot().News;
+                    if (cached.Servers.Length == 0 && cached.ServersChecked == 0) cached.Servers = PortalImages.Snapshot().Servers;
                     cached.Servers = IncludeConfiguredServers(cached.Servers);
                     return cached;
                 }
@@ -213,13 +216,13 @@ public sealed class PortalCatalog
         catch (UnauthorizedAccessException) { }
         catch (ArgumentException) { }
         catch (InvalidOperationException) { }
-        return Included();
+        return PortalImages.Snapshot();
     }
 
     internal void Save(string root)
     {
         Directory.CreateDirectory(root);
-        string path = Path.Combine(root, "rede-nerds.json");
+        string path = Vanilla.SafePath(root, "rede-nerds.json");
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
         try
         {

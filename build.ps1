@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.32.6.exe'),
+    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.32.9.exe'),
     [string]$WebViewSdk = (Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.2903.40'),
     [string]$PackageDirectory = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory), [switch]$CompileOnly
 )
@@ -45,10 +45,12 @@ foreach ($reference in 'System.Drawing','System.Windows.Forms','System.Web.Exten
 }
 $options += "/win32icon:$(Join-Path $PSScriptRoot 'rabbit.ico')"
 $options += "/resource:$(Join-Path $PSScriptRoot 'rabbit.ico'),nerd.ico"
-foreach ($asset in 'vanilla-grass.png', 'Rn_Team_Animada.gif', 'wordmark.png', 'rabbit.png', 'city.jpg', 'farm.jpg', 'castle.jpg', 'sky.jpg', 'sidebar.jpg') {
+$options += "/resource:$(Join-Path $PSScriptRoot 'portal-snapshot.json'),portal-snapshot.json"
+$options += "/resource:$(Join-Path $PSScriptRoot 'PRIVACY.md'),privacy-policy.md"
+foreach ($asset in 'vanilla-grass.png', 'Rn_Team_Animada.gif', 'auth-logo.gif', 'auth-logo-still.png', 'wordmark.png', 'rabbit.png', 'city.jpg', 'farm.jpg', 'castle.jpg', 'sky.jpg', 'sidebar.jpg') {
     $options += "/resource:$(Join-Path $PSScriptRoot $asset),$asset"
 }
-foreach ($source in 'AssemblyInfo', 'Dashboard', 'Interaction', 'Pages', 'Product', 'Vanilla', 'Versions', 'GameFiles', 'Runtime', 'Modrinth', 'NetworkPages', 'PortalCatalog', 'PortalReader', 'PortalSdk', 'InstanceServers', 'MinecraftDns', 'MicrosoftAuth','PackIcons','LauncherSplash','ModernScroll','SpotlightCarousel','NerdProgress','Popup','ModernInputs','PlayerHead','NetworkStatusTile','SearchBar','SkinService','SkinPreview','SkinManager','QuickSearch','PopularShortcuts','HomeServers','Tray','LauncherUpdates','Privacy','LoaderProfiles','ForgeLoaders','PackInstaller','ModManager','ModManagerPage','PackRepair','VisualPacks','VisualPacksPage','StyledSelect','StableRendering','StyledSelectTests','NavigationHistory','ServerCards','MultiAccounts','MultiAccountsPage','TrustedCache','UpdateSignature','SignedUpdateInstaller') {
+foreach ($source in 'AssemblyInfo', 'Dashboard', 'Interaction', 'Pages', 'Product', 'Vanilla', 'Versions', 'GameFiles', 'Runtime', 'Modrinth', 'NetworkPages', 'PortalCatalog', 'PortalReader', 'PortalSdk','PortalImages', 'InstanceServers', 'MinecraftDns', 'MicrosoftAuth','AuthReturnPage','InstanceActivation','PackIcons','LauncherSplash','ModernScroll','SpotlightCarousel','NerdProgress','Popup','ModernInputs','PlayerHead','NetworkStatusTile','SearchBar','SkinService','SkinPreview','SkinManager','QuickSearch','PopularShortcuts','HomeServers','Tray','LauncherUpdates','Privacy','LoaderProfiles','ForgeLoaders','PackInstaller','ModManager','ModManagerPage','PackRepair','VisualPacks','VisualPacksPage','StyledSelect','StableRendering','StyledSelectTests','NavigationHistory','ServerCards','MultiAccounts','MultiAccountsPage','TrustedCache','UpdateSignature','SignedUpdateInstaller') {
     $options += Join-Path $PSScriptRoot ($source + '.cs')
 }
 & $compiler @options

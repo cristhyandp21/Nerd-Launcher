@@ -1,0 +1,9 @@
+# Nerd Launcher 0.32.9 — revisão local
+
+Candidato local. Mantém as alterações da 0.32.7 e 0.32.8.
+
+- Ao executar o launcher quando outra instância compatível está aberta, a segunda execução sinaliza um evento de ativação local e encerra. O mutex original de instância única foi preservado, inclusive sua compatibilidade com o Setup.
+- Evento de ativação AutoReset identificado pelo SID do usuário Windows, ACL explícita do usuário atual, sem dados, comandos ou credenciais. Não usa portas, rede ou arquivos de sessão. Solicitações durante a inicialização ficam pendentes até a janela estar disponível. A UI processa a sinalização via timer e reutiliza RestoreTray; cancela minimização pendente. Não inicia jogos, não ignora aceite de privacidade nem troca contas.
+- Se a instância em execução for uma versão antiga sem suporte ao evento ou o evento não estiver acessível, apresenta instrução de abrir pela bandeja após tentativa limitada a três segundos. Não cria segunda instância. O Windows pode restringir a transferência de foco; a janela é restaurada mesmo quando o foco não puder ser transferido.
+- Compilação sem avisos usando compilador Microsoft assinado. SHA-256 EXE 0353DD4D4F5A0FFFAA56175335C5C1DE449942FA00CFB2FAC6DD4EFDE9D4EBE5. Defender ativo e scan local sem nova detecção registrada. Autotestes de segurança e interface exit 0. Testes do evento: sinalização, agrupamento de solicitações, liberação ao encerrar. Teste entre processos separados, usando o código real da candidata e nome de evento isolado: aprovado. Teste de UI restaurou o HWND e a página existentes pela rotina de ativação, cancelou minimização pendente e preservou o comportamento da bandeja.
+- Não fechamos ou modificamos o launcher pessoal em execução, nem realizamos teste manual de duplo clique no ambiente de produção. Testes de UI e sinalização entre processos foram isolados. Nenhuma nova chave, assinatura de distribuição ou publicação nesta etapa.

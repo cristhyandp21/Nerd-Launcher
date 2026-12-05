@@ -123,9 +123,19 @@ internal sealed partial class Dashboard
         }finally{changingTray=false;}
     }
 
+    internal System.Windows.Forms.Timer ListenForActivation(InstanceActivation activation){
+        var timer=new System.Windows.Forms.Timer{Interval=120};
+        timer.Tick+=(s,e)=>{
+            if(IsDisposed||Disposing||exiting||!IsHandleCreated||(!Visible&&!inTray))return;
+            if(activation.Pending())RestoreTray();
+        };
+        timer.Start();
+        return timer;
+    }
+
     private void RestoreTray()
     {
-        if(exiting||IsDisposed)return;
+        if(exiting||IsDisposed||Disposing)return;minimizeQueued=false;
         changingTray=true;
         try{
             if(inTray){
@@ -227,7 +237,7 @@ internal sealed partial class Dashboard
         options.Items.AddRange(new object[]{"Sempre perguntar","Manter em segundo plano","Fechar completamente"});
         options.SelectedIndex=data.CloseBehavior=="background"?1:data.CloseBehavior=="exit"?2:0;
         card.Controls.Add(options);
-        card.Controls.Add(LabelText("Minimizar envia o launcher para a bandeja do Windows. Clique duas vezes no ícone para reabrir.",10,Muted,false,card.Width-40));
+        card.Controls.Add(LabelText("Minimizar envia o launcher para a bandeja do Windows. Abra novamente pelo ícone da bandeja ou pelo executável.",10,Muted,false,card.Width-40));
         var feedback=LabelText("",10,Blue,false,card.Width-40);
         card.Controls.Add(Btn("Salvar preferência",()=>{
             var old=data.CloseBehavior;
@@ -268,6 +278,19 @@ internal sealed partial class Dashboard
             }
             MinimizeToTray();if(Visible||!inTray||IsWindowVisible(hwnd))throw new InvalidOperationException("Janela não foi ocultada.");
             RestoreTray();if(!Visible||inTray||viewport.Controls[0]!=page)throw new InvalidOperationException("Janela não foi restaurada.");
+            // A launch request must restore the original HWND and page through the same UI timer used in production.
+            string activationName=InstanceActivation.Name+".traytest."+Guid.NewGuid().ToString("N");
+            using(var activation=InstanceActivation.Create(activationName))
+            using(var activationTimer=ListenForActivation(activation)){
+                MinimizeToTray();
+                if(!InstanceActivation.Signal(activationName,0))throw new InvalidOperationException("Ativação não sinalizada.");
+                var clock=System.Diagnostics.Stopwatch.StartNew();
+                while(inTray&&clock.ElapsedMilliseconds<3000){Application.DoEvents();System.Threading.Thread.Sleep(15);}
+                if(inTray||!Visible||Handle!=hwnd||viewport.Controls[0]!=page)
+                    throw new InvalidOperationException("Executável não restaurou a janela existente.");
+                QueueTrayMinimize();RestoreTray();Application.DoEvents();
+                if(inTray||!Visible)throw new InvalidOperationException("Minimização pendente não cancelada.");
+            }
             Exception failure=null;
             using(var timer=new Timer{Interval=100}){
                 timer.Tick+=(s,e)=>{

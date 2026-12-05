@@ -120,7 +120,7 @@ internal sealed partial class Dashboard
         var cached=testing?null:PlayerHead.Read(path);
         SetHead(local??cached??PlayerHead.Default());
         if(local!=null){if(cached!=null)cached.Dispose();return;}
-        if(testing||!Visible||!data.PrivacyAcknowledged||!data.AllowAvatarLookup||data.AccountMode==null){if(!testing)avatarKey=null;return;}
+        if(testing||!Visible||!PrivacyAccepted||!data.AllowAvatarLookup||data.AccountMode==null){if(!testing)avatarKey=null;return;}
         if(cached!=null && DateTime.UtcNow-File.GetLastWriteTimeUtc(path)<TimeSpan.FromHours(6))return;
         Bitmap head=null;
         try{
