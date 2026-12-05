@@ -22,12 +22,12 @@ internal sealed partial class Dashboard
     {
         private readonly string serverName,address,status,players;
         private readonly Image logo;
-        private readonly Color signal;
+        private readonly Color signal,playerColor;
         private readonly float occupancy;
         private readonly bool hasCount;
         internal NetworkStatusTile(string name,string address,string result,Image logo)
         {
-            serverName=name;this.address=address;this.logo=logo;
+            serverName=name;this.address=address;this.logo=logo;playerColor=PlayerColor(result);
             var count=Regex.Match(result??"", @"^(\d+)/(\d+) jogadores(?:\s.*)?$");
             int online,max;
             hasCount=count.Success && int.TryParse(count.Groups[1].Value,out online) && int.TryParse(count.Groups[2].Value,out max);
@@ -74,20 +74,20 @@ internal sealed partial class Dashboard
             }
             var flags=TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter;
             using(var font=new Font("Segoe UI",10,FontStyle.Bold))
-                TextRenderer.DrawText(g,serverName,font,new Rectangle(54,9,Width-64,23),Ink,flags);
+                TextRenderer.DrawText(g,serverName,font,new Rectangle(54,9,Width-64,23),hasCount?OnlineGreen:Ink,flags);
             // Use the full width for long DNS names, not the smaller space beside the logo.
             using(var font=new Font("Segoe UI",9,FontStyle.Regular)) {
                 using(var brush=new SolidBrush(signal))g.FillEllipse(brush,55,35,7,7);
                 TextRenderer.DrawText(g,status,font,new Rectangle(67,27,Width-77,23),signal,flags);
                 TextRenderer.DrawText(g,address,font,new Rectangle(10,49,Width-20,23),Blue,flags);
-                TextRenderer.DrawText(g,players,font,new Rectangle(10,72,Width-20,21),Muted,flags);
+                TextRenderer.DrawText(g,players,font,new Rectangle(10,72,Width-20,21),playerColor,flags);
             }
             if(hasCount){
                 var track=new Rectangle(10,98,Width-20,4);
                 using(var path=Rounded(track,2))
                 using(var brush=new SolidBrush(Border))g.FillPath(brush,path);
                 int w=(int)Math.Round(track.Width*occupancy);
-                if(w>0)using(var brush=new LinearGradientBrush(track,Blue,Purple,0f))
+                if(w>0)using(var brush=new SolidBrush(playerColor))
                 using(var path=Rounded(new Rectangle(track.X,track.Y,w,track.Height),2))g.FillPath(brush,path);
             }
         }
@@ -101,13 +101,13 @@ internal sealed partial class Dashboard
         if(valid)serverResults.TryGetValue(Address(target),out result);
         else result=record.ComingSoon?"Em breve":"Endereço a confirmar";
         if(valid&&result==null&&readingServers)result="Consultando…";
-        return new NetworkStatusTile(record.Name,PublicAddress(valid?target:null),result,DecodeThumbnail(record.Thumbnail));
+        return new NetworkStatusTile(record.Name,PublicAddress(valid?target:null),result,ServerArt(record,valid?target:null));
     }
     private Control NetworkTile(Server server)
     {
         string result;
         serverResults.TryGetValue(Address(server),out result);
-        return new NetworkStatusTile(server.Name,PublicAddress(server),result??(readingServers?"Consultando…":null),null);
+        return new NetworkStatusTile(server.Name,PublicAddress(server),result??(readingServers?"Consultando…":null),ServerArt(null,server));
     }
     internal void TestNetworkTiles()
     {

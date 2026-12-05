@@ -71,12 +71,12 @@ internal sealed partial class Dashboard
             var game=Regex.Match(version??"",@"(?<![\d.])(?:1\.\d{1,2}(?:\.\d{1,2})?|[2-9]\d\.\d{1,2}(?:\.\d{1,2})?)(?![\d.])");
             Game=game.Success?game.Value:"Não informada";
             Size=new Size(width,218);Margin=new Padding(0,0,8,12);BackColor=Surface;DoubleBuffered=true;
-            logo=DecodeThumbnail(record.Thumbnail);
+            logo=owner.ServerArt(record,server);
             var icon=new InstanceLogo(logo??owner.grass){Location=new Point(14,14),Size=new Size(54,54)};
             Controls.Add(icon);
-            var title=NewsLine(record.Name,width-90,Ink,true);
+            var title=NewsLine(record.Name,width-90,OnlineGreen,true);
             title.Location=new Point(80,15);Controls.Add(title);
-            var online=NewsLine("● Online  ·  "+result,width-90,OnlineGreen,false);
+            var online=NewsLine("● Online  ·  "+result,width-90,PlayerColor(result),false);
             online.Location=new Point(80,40);Controls.Add(online);
             var ver=NewsLine("Minecraft "+Game,width-28,Blue,true);
             ver.Location=new Point(14,80);Controls.Add(ver);

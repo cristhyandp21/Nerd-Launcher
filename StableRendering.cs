@@ -25,7 +25,7 @@ internal sealed partial class Dashboard
         var b=new StringBuilder();
         foreach(var s in PingTargets()){
             string state,version;serverResults.TryGetValue(Address(s),out state);serverVersions.TryGetValue(Address(s),out version);
-            Stamp(b,Address(s));Stamp(b,state);Stamp(b,version);
+            Stamp(b,Address(s));Stamp(b,state);Stamp(b,version);byte[] icon;Stamp(b,serverIcons.TryGetValue(Address(s),out icon)?Convert.ToBase64String(icon):null);
         }
         // Starting a refresh doesn't erase an already displayed result.
         if(PingTargets().Any(s=>!serverResults.ContainsKey(Address(s))))Stamp(b,readingServers);

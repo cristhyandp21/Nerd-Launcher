@@ -110,9 +110,20 @@ internal sealed class Pack
 internal static class ServerStatus
 {
     internal static string Query(Server server) { string version; return QueryVersion(server,out version); }
-    internal static string QueryVersion(Server server,out string version)
+    internal static string QueryVersion(Server server,out string version){byte[] icon;return QueryDetails(server,out version,out icon);}
+    internal static bool ValidIcon(byte[] b){
+        if(b==null||b.Length<33||b.Length>128*1024)return false;
+        byte[] header={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,64,0,0,0,64};
+        return b.Take(header.Length).SequenceEqual(header);
+    }
+    internal static byte[] StatusIcon(string value){
+        const string prefix="data:image/png;base64,";
+        if(string.IsNullOrEmpty(value)||!value.StartsWith(prefix,StringComparison.Ordinal)||value.Length>180000)return null;
+        try{var bytes=Convert.FromBase64String(value.Substring(prefix.Length));return ValidIcon(bytes)?bytes:null;}catch(FormatException){return null;}
+    }
+    internal static string QueryDetails(Server server,out string version,out byte[] icon)
     {
-        version = ""; if (!Preferences.ValidServer(server)) throw new ArgumentException("Endereço de servidor inválido.");
+        version = ""; icon=null; if (!Preferences.ValidServer(server)) throw new ArgumentException("Endereço de servidor inválido.");
         var destination = MinecraftDns.Resolve(server);
         var watch = Stopwatch.StartNew();
         using (var client = new TcpClient())
@@ -148,7 +159,7 @@ internal static class ServerStatus
                     if (size < 0 || size != packet.Length - packet.Position) throw new InvalidDataException("Tamanho de status inválido.");
                     var status = Vanilla.Json(ReadExact(packet, size, watch));
                     object v; if(status.TryGetValue("version",out v)) { object n; if(Vanilla.Object(v).TryGetValue("name",out n)) version=PortalCatalog.Text(n as string,100); }
-                    var players = Vanilla.Object(status["players"]);
+                    object favicon;if(status.TryGetValue("favicon",out favicon))icon=StatusIcon(favicon as string); var players = Vanilla.Object(status["players"]);
                     return Convert.ToInt32(players["online"]) + "/" + Convert.ToInt32(players["max"]) +
                         " jogadores";
                 }

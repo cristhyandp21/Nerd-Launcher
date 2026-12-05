@@ -245,38 +245,16 @@ internal sealed partial class Dashboard
     }
 
 
-    private Control OfficialLine(NetworkServer record)
-    {
-        Server target;
-        if (PortalCatalog.Endpoint(record.Address, record.Name, out target)) return ServerLine(target);
-        var panel = Column();
-        panel.Controls.Add(LabelText(record.Name, 11, Ink, true, 202));
-        panel.Controls.Add(LabelText(record.ComingSoon ? "Em breve" : "Endereço a confirmar", 9, Color.FromArgb(232, 191, 118), false, 202));
-        return panel;
-    }
-
     private void OfficialCards(FlowLayoutPanel body)
     {
-        body.Controls.Add(LabelText("Rede Nerds", 17, Ink, true));
-        foreach (var record in portal.Servers)
-        {
-            var card = Card(Math.Min(760, WidthForPage));
-            card.Name = record.Page;
-            card.Controls.Add(OfficialLine(record));
-            var actions = Row();
-            Server server;
-            if (PortalCatalog.Endpoint(record.Address, record.Name, out server))
-            {
-                card.Controls.Add(LabelText(record.Address, 11, Blue));
-                actions.Controls.Add(Btn("Copiar endereço", () => CopyAddress(record.Address), true));
-            }
-            actions.Controls.Add(Btn("Página do servidor ↗", () => OpenUrl(record.Page)));
-            if (PortalCatalog.ValidPack(record.Pack)) actions.Controls.Add(Btn("Modpack oficial ↗", () => OpenUrl(record.Pack)));
-            card.Controls.Add(actions);
-            body.Controls.Add(card);
+        body.Controls.Add(LabelText("Rede Nerds",17,Ink,true));
+        foreach(var record in portal.Servers){
+            Server target;
+            bool valid=PortalCatalog.Endpoint(record.Address,record.Name,out target);
+            body.Controls.Add(DetailedServerCard(record,valid?target:null));
         }
-        if (portal.Servers.Length == 0) body.Controls.Add(LabelText("Nenhum servidor publicado no site."));
-        body.Controls.Add(LabelText("Meus servidores", 17, Ink, true));
+        if(portal.Servers.Length==0)body.Controls.Add(LabelText("Nenhum servidor publicado no site."));
+        body.Controls.Add(LabelText("Meus servidores",17,Ink,true));
     }
 
     private void CopyAddress(string address)

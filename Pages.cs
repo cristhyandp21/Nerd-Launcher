@@ -172,15 +172,7 @@ internal sealed partial class Dashboard
         body.Controls.Add(LabelText("Os endereços publicados são adicionados à lista Multiplayer das instâncias. Para entrar, use a versão, o modpack e a conta aceitos pelo servidor.", 10, Muted, false, WidthForPage - 30));
         OfficialCards(body);
         if (data.Servers.Count == 0) body.Controls.Add(LabelText("Você ainda não adicionou um servidor pessoal."));
-        foreach (var server in data.Servers)
-        {
-            var card = Card(Math.Min(760, WidthForPage));
-            card.Controls.Add(ServerLine(server));
-            card.Controls.Add(LabelText(Address(server), 10, Blue));
-            card.Controls.Add(Row(Btn("Copiar endereço", () => CopyAddress(Address(server))),
-                Btn("Remover", () => { data.Servers.Remove(server); Save("Servidores"); })));
-            body.Controls.Add(card);
-        }
+        foreach(var server in data.Servers)body.Controls.Add(DetailedServerCard(null,server));
     }
 
     private static string Address(Server server)
@@ -219,7 +211,7 @@ internal sealed partial class Dashboard
             }, true);
             fields.Controls.Add(add);
             dialog.AcceptButton = add;
-            if (dialog.ShowDialog(this) == DialogResult.OK) Save("Servidores");
+            if (dialog.ShowDialog(this) == DialogResult.OK && Save("Servidores")) RefreshServers();
         }
     }
 
@@ -229,7 +221,7 @@ internal sealed partial class Dashboard
         var servers = PingTargets();
         if (servers.Length == 0) return;
         nextStatusCheck = DateTime.UtcNow.AddMinutes(5);
-        readingServers = true; var versions = new string[servers.Length];
+        readingServers = true; var versions = new string[servers.Length]; var icons=new byte[servers.Length][];
         RefreshNetworkView();
         try
         {
@@ -238,12 +230,12 @@ internal sealed partial class Dashboard
                 var text = new string[servers.Length];
                 Parallel.For(0, servers.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, index =>
                 {
-                    try { text[index] = ServerStatus.QueryVersion(servers[index],out versions[index]); }
+                    try { text[index] = ServerStatus.QueryDetails(servers[index],out versions[index],out icons[index]); }
                     catch (Exception) { text[index] = "Sem resposta"; }
                 });
                 return text;
             });
-            for (int i = 0; i < servers.Length; i++) { serverResults[Address(servers[i])] = results[i]; serverVersions[Address(servers[i])] = versions[i]??""; }
+            for (int i = 0; i < servers.Length; i++) { serverResults[Address(servers[i])] = results[i]; serverVersions[Address(servers[i])] = versions[i]??""; if(icons[i]!=null)serverIcons[Address(servers[i])]=icons[i]; }
         }
         finally
         {
@@ -287,6 +279,8 @@ internal sealed partial class Dashboard
         }
     }
 
+    private static TextBox NicknameInput(){var field=Input(260,16);field.AutoSize=true;field.Height=field.PreferredHeight;return field;}
+
     private bool SelectOffline(string nickname, IWin32Window owner)
     {
         if(busy||signingIn)return false; nickname = nickname.Trim();
@@ -321,7 +315,7 @@ internal sealed partial class Dashboard
             fields.Controls.Add(LabelText("Conta Microsoft · Minecraft Java original", 13, Ink, true));
             fields.Controls.Add(online);
             fields.Controls.Add(LabelText("Conta offline · Perfil local", 13, Ink, true));
-            var nickname = Input(520, 16);
+            var nickname = NicknameInput();
             Field(fields, "Escolha seu nick", nickname);
             var offline = Btn("Continuar offline", () => {
                 if (SelectOffline(nickname.Text, dialog)) dialog.DialogResult = DialogResult.OK;
@@ -348,7 +342,7 @@ internal sealed partial class Dashboard
         var card = Card(Math.Min(760, WidthForPage));
         card.Controls.Add(LabelText("Perfil offline", 15, Ink, true));
         card.Controls.Add(LabelText("Use um apelido para jogar localmente, sem autenticação Microsoft.", 10, Muted, false, 505));
-        var name = Input(520, 16);
+        var name = NicknameInput();
         name.Text = data.AccountMode == "offline" ? data.Nickname : "";
         Field(card, "Apelido", name);
         var offline = Btn("Usar conta offline", () => SelectOffline(name.Text, this), true);

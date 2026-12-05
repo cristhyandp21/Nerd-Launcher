@@ -74,7 +74,7 @@ internal sealed partial class Dashboard
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (popups.Count > 0 && popups.Peek().HandleKey(keyData)) return true; if(QuickSearchKey(keyData))return true; if (keyData == (Keys.Control | Keys.K))
+        if(HistoryKey(keyData))return true; if (popups.Count > 0 && popups.Peek().HandleKey(keyData)) return true; if(QuickSearchKey(keyData))return true; if (keyData == (Keys.Control | Keys.K))
         {
             global.Focus();
             global.SelectAll();

@@ -15,7 +15,7 @@ using System.Web.Script.Serialization;
 internal static partial class Vanilla
 {
     internal const string DefaultVersion = "1.21.1";
-    internal const string UserAgent = "RN-Team/Nerd-Launcher/0.31.1 (https://redenerds.com.br)";
+    internal const string UserAgent = "RN-Team/Nerd-Launcher/0.31.2 (https://redenerds.com.br)";
     private const string Manifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private static readonly string[] MojangMeta = { "piston-meta.mojang.com" };
     private static readonly string[] MojangData = { "piston-meta.mojang.com", "piston-data.mojang.com", "libraries.minecraft.net", "resources.download.minecraft.net" };
@@ -241,7 +241,7 @@ internal static partial class Vanilla
         });
 
         var args = new List<string> { "-Xmx" + memory + "M", "-Dlog4j2.formatMsgNoLookups=true",
-            "-Dminecraft.launcher.brand=NerdLauncher", "-Dminecraft.launcher.version=0.31.1",
+            "-Dminecraft.launcher.brand=NerdLauncher", "-Dminecraft.launcher.version=0.31.2",
             "-Djava.library.path=" + natives, "-Djna.tmpdir=" + natives,
             "-Dorg.lwjgl.system.SharedLibraryExtractPath=" + natives, "-Dio.netty.native.workdir=" + natives };
         if (major >= 25) { args.Add("--enable-native-access=ALL-UNNAMED"); args.Add("--sun-misc-unsafe-memory-access=allow"); }

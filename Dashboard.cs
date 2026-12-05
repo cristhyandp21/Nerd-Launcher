@@ -33,7 +33,7 @@ internal static class Entry
                 using (var test = new Dashboard(true))
                 {
                     foreach (var page in Dashboard.Pages) test.Go(page);
-                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); LauncherSplash.ExportPreview();
+                    test.ExportPreview(); test.ExportNetworkPreview(); test.TestPopups(); test.TestAvatar(); test.TestNetworkTiles(); test.TestHeaderSearch(); test.TestResponsive(); test.TestLaunchStatus(); test.TestSkins(); test.TestQuickSearch(); test.TestGrassLogo(); test.TestPopularShortcuts(); test.TestHomeServers(); test.TestTray(); LauncherUpdates.Test(); Vanilla.TestLoaderProfiles(); Vanilla.TestPackInstall(); Vanilla.TestModManager(); test.TestLoaderPicker(); test.TestModManagerUi(); test.TestStableRendering(); test.TestStyledSelect(); test.TestNavigationHistory(); test.TestDetailedServers(); LauncherSplash.ExportPreview();
                 }
                 return 0;
             }
@@ -151,14 +151,17 @@ internal sealed partial class Dashboard : Form
         searchRow.AutoSize = false;
         header.Controls.Add(searchRow);
         header.Controls.Add(user);
-        Action arrangeHeader=()=>{
+        InitHistory(header); Action arrangeHeader=()=>{
             int w=header.ClientSize.Width;
             int accountWidth=Math.Min(232,Math.Max(168,w/4));
             user.Bounds=new Rectangle(Math.Max(0,w-24-accountWidth),16,accountWidth,40);
-            searchRow.Bounds=new Rectangle(24,16,Math.Max(1,user.Left-40),40);
+            int x=24;
+            if(HistoryTarget(-1)>=0){backPage.Bounds=new Rectangle(x,16,36,40);x+=44;}
+            if(HistoryTarget(1)>=0){forwardPage.Bounds=new Rectangle(x,16,36,40);x+=44;}
+            searchRow.Bounds=new Rectangle(x,16,Math.Max(1,user.Left-x-16),40);
             headerSearch.Width=Math.Min(552,Math.Max(180,searchRow.ClientSize.Width));
         };
-        header.SizeChanged+=(sender,e)=>{arrangeHeader();PositionResults();};
+        arrangeNavigation=()=>{arrangeHeader();PositionResults();}; header.SizeChanged+=(sender,e)=>arrangeNavigation();
         arrangeHeader();
         var body = new Panel { Dock = DockStyle.Fill };
         body.Controls.Add(viewport); body.Controls.Add(viewport.Rail); viewportWheel = new ViewportWheel(viewport); Application.AddMessageFilter(viewportWheel);
@@ -321,7 +324,7 @@ internal sealed partial class Dashboard : Form
             portalLifetime.Cancel();
             portalLifetime.Dispose();
         }
-        if(disposing){DisposeTray();DisposeQuickSearch();} if (disposing && viewportWheel != null) { Application.RemoveMessageFilter(viewportWheel); viewportWheel = null; } base.Dispose(disposing);
+        if(disposing){DisposeHistory();DisposeTray();DisposeQuickSearch();} if (disposing && viewportWheel != null) { Application.RemoveMessageFilter(viewportWheel); viewportWheel = null; } base.Dispose(disposing);
         if (!disposing) return;
         windowMotion.Dispose();
         resizeDelay.Dispose(); networkViewDelay.Dispose();
@@ -331,13 +334,13 @@ internal sealed partial class Dashboard : Form
 
     internal void Go(string page)
     {
-        if(current!=page)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; bool animate = false; // Build off-screen.
+        if(current!=page)CloseQuickSearch(); SyncSkinAccount(); if(page=="Skins"&&!CanManageSkins)page="Conta"; RecordNavigation(page); bool animate = false; // Build off-screen.
         // controls; never render page screenshots over live WinForms controls.
         var body = Column();
         body.Dock = DockStyle.Top;
         body.Padding = new Padding(24, 24, 24, 24);
         body.Width = viewport.ClientSize.Width;
-        current = page; layoutWidth = WidthForPage;
+        current = page; layoutWidth = WidthForPage; UpdateHistoryButtons();
         user.Text = microsoftAccount == null ? data.Nickname : microsoftAccount.Name; user.AccessibleName = "Conta: " + user.Text; RefreshAvatar();
         foreach (var link in buttons) {
             Color selected = link.Key == page ? Purple : Nav;

@@ -6,7 +6,7 @@ Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team 
 
 ## Current status
 
-The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.31.1** with privacy, build-integrity improvements, mod loaders, Modrinth modpacks, per-instance mod/resource management and redesigned dark-theme selection controls. See [interface fixes](UI_RENDERING.md). The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
+The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.31.2** with privacy, build-integrity improvements, mod loaders, Modrinth modpacks, per-instance mod/resource management and redesigned dark-theme selection controls. See [interface fixes](UI_RENDERING.md) and [navigation and server cards](NAVIGATION_AND_SERVERS.md). The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
 
 Implemented:
 - Minecraft Vanilla installation, Java runtime selection and isolated game instances.
