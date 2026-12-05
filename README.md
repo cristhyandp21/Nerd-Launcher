@@ -6,12 +6,13 @@ Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team 
 
 ## Current status
 
-The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.30.0** with privacy, build-integrity improvements and initial mod loader preparation. The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
+The public stable release is **0.28.0**, which is unsigned. The main branch contains development code for **0.31.0** with privacy, build-integrity improvements, mod loaders, Modrinth modpacks and per-instance mod/resource management. The 0.28.0 release predates publication of the source; its historical tag is not a verified build provenance reference. No new release or signature is implied by these source changes.
 
 Implemented:
 - Minecraft Vanilla installation, Java runtime selection and isolated game instances.
 - Microsoft browser sign-in using OAuth authorization code with PKCE, plus local offline profiles for local play. Microsoft authentication is needed for authenticated online play.
 - Modrinth search, release selection and installation of supported .mrpack client modpacks. See [modpack installation](MODPACKS.md).
+- Per-instance mod installation, version selection, required dependency resolution, activation/deactivation, removal with backup, original manifest JAR repair, and ZIP resource/shader management. See [mod manager](MOD_MANAGER.md).
 - Rede Nerds server directory, live status and news, with optional automatic network refreshes in the development build.
 - Account avatar and skin management, Windows notification-area menu and GitHub Releases update checks.
 

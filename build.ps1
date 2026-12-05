@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.30.0.exe'),
+    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.31.0.exe'),
     [string]$WebViewSdk = (Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.2903.40'),
     [string]$PackageDirectory = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
 )
@@ -48,7 +48,7 @@ $options += "/resource:$(Join-Path $PSScriptRoot 'rabbit.ico'),nerd.ico"
 foreach ($asset in 'vanilla-grass.png', 'Rn_Team_Animada.gif', 'wordmark.png', 'rabbit.png', 'city.jpg', 'farm.jpg', 'castle.jpg', 'sky.jpg', 'sidebar.jpg') {
     $options += "/resource:$(Join-Path $PSScriptRoot $asset),$asset"
 }
-foreach ($source in 'AssemblyInfo', 'Dashboard', 'Interaction', 'Pages', 'Product', 'Vanilla', 'Versions', 'GameFiles', 'Runtime', 'Modrinth', 'NetworkPages', 'PortalCatalog', 'PortalReader', 'PortalSdk', 'InstanceServers', 'MinecraftDns', 'MicrosoftAuth','PackIcons','LauncherSplash','ModernScroll','SpotlightCarousel','NerdProgress','Popup','ModernInputs','PlayerHead','NetworkStatusTile','SearchBar','SkinService','SkinPreview','SkinManager','QuickSearch','PopularShortcuts','HomeServers','Tray','LauncherUpdates','Privacy','LoaderProfiles','ForgeLoaders','PackInstaller') {
+foreach ($source in 'AssemblyInfo', 'Dashboard', 'Interaction', 'Pages', 'Product', 'Vanilla', 'Versions', 'GameFiles', 'Runtime', 'Modrinth', 'NetworkPages', 'PortalCatalog', 'PortalReader', 'PortalSdk', 'InstanceServers', 'MinecraftDns', 'MicrosoftAuth','PackIcons','LauncherSplash','ModernScroll','SpotlightCarousel','NerdProgress','Popup','ModernInputs','PlayerHead','NetworkStatusTile','SearchBar','SkinService','SkinPreview','SkinManager','QuickSearch','PopularShortcuts','HomeServers','Tray','LauncherUpdates','Privacy','LoaderProfiles','ForgeLoaders','PackInstaller','ModManager','ModManagerPage','PackRepair','VisualPacks','VisualPacksPage') {
     $options += Join-Path $PSScriptRoot ($source + '.cs')
 }
 & $compiler @options

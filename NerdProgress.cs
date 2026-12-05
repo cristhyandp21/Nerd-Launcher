@@ -54,7 +54,7 @@ internal sealed partial class Dashboard
             Match match = Regex.Match(status, @"(?:\s·\s)(\d{1,3})%\s*$");
             float fraction = 0;
             string kind = "";
-            if (status.StartsWith("Baixando ",StringComparison.Ordinal) && match.Success) {
+            if ((status.StartsWith("Baixando ",StringComparison.Ordinal)||status.StartsWith("Instalando arquivos do modpack",StringComparison.Ordinal)||status.StartsWith("Verificando mods originais",StringComparison.Ordinal)) && match.Success) {
                 fraction = Math.Min(100,int.Parse(match.Groups[1].Value))/100f; kind = "Download";
             } else {
                 match = Regex.Match(status, @"^Java \d+ · (\d+)/(\d+) arquivos$");

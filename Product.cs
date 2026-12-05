@@ -88,7 +88,7 @@ public sealed class Preferences
 internal sealed class Pack
 {
     internal string Id, Title, Author, Description, IconUrl; internal byte[] IconBytes;
-    internal long Downloads;
+    internal long Downloads; public override string ToString(){return Title+" · "+Author;}
 
     internal static Pack[] Search(string term, string loader, string root, out DateTime? cached, int limit = 24)
     {

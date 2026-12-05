@@ -32,8 +32,8 @@ internal sealed partial class Dashboard
             var instanceDetails=Column(); instanceDetails.Controls.Add(LabelText(instance.Name,15,Ink,true,card.Width-124));
             instanceDetails.Controls.Add(LabelText("Minecraft " + instance.GameVersion + "   ·   "+Vanilla.LoaderName(instance.Loader)+" "+(instance.LoaderVersion??"")+"   ·   " +
                 (string.IsNullOrEmpty(instance.PackVersion)?"":"Modrinth "+instance.PackVersion+" · ")+instance.Memory.ToString("N0") + " MiB   ·   " + (ready ? "Instalada" : "A instalar"), 10, ready ? Blue : Muted,false,card.Width-124)); card.Controls.Add(Row(InstanceIcon(instance),instanceDetails));
-            card.Controls.Add(Row(Btn(ready ? "▶ Jogar" : "Instalar", () => Play(instance, ready), true),
-                Btn("Editar versão e perfil", () => Edit(instance)),
+            if(!string.IsNullOrEmpty(instance.PackReleaseId))card.Controls.Add(Btn("Reparar mods do pacote",()=>RepairOriginalMods(instance))); card.Controls.Add(Row(Btn(ready ? "▶ Jogar" : "Instalar", () => Play(instance, ready), true),
+                Btn("Editar versão e perfil", () => Edit(instance)), Btn("Gerenciar mods",()=>ManageMods(instance)), Btn("Recursos e shaders",()=>ManageVisuals(instance)),
                 ready ? Btn(string.IsNullOrEmpty(instance.PackReleaseId)?"Reparar arquivos":"Reparar Minecraft/loader", () => Play(instance, false)) : Btn("Instalar e jogar", () => Play(instance)),
                 Btn("Abrir pasta", () => OpenFolder(Path.Combine(root, "instances", instance.GameVersion, instance.Id)))));
             card.Controls.Add(Row(

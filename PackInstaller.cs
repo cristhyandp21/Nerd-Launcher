@@ -206,6 +206,12 @@ internal static partial class Vanilla
             if(profile.LoaderVersion!="0.16.10"||File.ReadAllText(Path.Combine(game,"config","test.txt"))!="client"||
                 !File.ReadAllBytes(Path.Combine(game,"mods","test mod.jar")).SequenceEqual(bytes)||File.Exists(Path.Combine(game,"mods","server.jar"))||
                 File.Exists(Path.Combine(game,"mods","optional.jar"))||File.Exists(Path.Combine(game,"config","server.txt")))throw new IOException("Instalação de fixture inválida.");
+            var repaired=Path.Combine(game,"mods","test mod.jar");
+            File.WriteAllText(repaired,"corrupted");
+            File.WriteAllText(Path.Combine(game,"config","test.txt"),"user config");
+            if(RepairPackFiles(root,profile,archive,release,s=>{},CancellationToken.None)!=1||!File.ReadAllBytes(repaired).SequenceEqual(bytes)||File.ReadAllText(Path.Combine(game,"config","test.txt"))!="user config"||Directory.GetDirectories(game,"nerd-mod-backup-*").Length!=1)throw new IOException("Reparo de modpack inválido.");
+            File.Move(repaired,repaired+".disabled");
+            if(RepairPackFiles(root,profile,archive,release,s=>{},CancellationToken.None)!=0||File.Exists(repaired))throw new IOException("Reparo não preservou mod desativado.");
             bool existing=false;try{InstallPackFiles(root,archive,new Pack{Title="test"},release,profile.Id,4096,s=>{},CancellationToken.None);}catch(IOException){existing=true;}if(!existing)throw new IOException("Instância existente foi sobrescrita.");
         }finally{Directory.Delete(root,true);}
     }

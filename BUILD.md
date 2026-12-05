@@ -16,7 +16,7 @@ powershell.exe -NoProfile -File .\build.ps1 -WebViewSdk (Resolve-Path .\dependen
 The build verifies the SDK DLL hashes and compiles source and embedded resources with warnings treated as errors. The output EXE and ZIP are in bin. Use a clean output directory to avoid confusing an older package with a newly compiled one.
 
 ```powershell
-$p = Start-Process -FilePath .\bin\Nerd-Launcher-0.30.0.exe -ArgumentList '--self-test' -WorkingDirectory .\bin -Wait -PassThru
+$p = Start-Process -FilePath .\bin\Nerd-Launcher-0.31.0.exe -ArgumentList '--self-test' -WorkingDirectory .\bin -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Self-test failed: $($p.ExitCode)" }
 ```
 
