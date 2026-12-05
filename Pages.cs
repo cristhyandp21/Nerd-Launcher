@@ -14,16 +14,23 @@ internal sealed partial class Dashboard
 {
     private DateTime? searchCache;
 
+    private bool InstanceReady(Instance instance)
+    {
+        try{
+            var marker=Path.Combine(root,"instances",instance.GameVersion,instance.Id,"nerd-installed.txt");
+            return File.Exists(marker)&&new FileInfo(marker).Length<512&&File.ReadAllText(marker)==instance.GameVersion+(string.IsNullOrEmpty(instance.Loader)?"":"|"+instance.Loader+"|"+instance.LoaderVersion);
+        }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
     private void Instances(FlowLayoutPanel body)
     {
         body.Controls.Add(Row(LabelText("Minhas instâncias", 24, Ink, true), Btn("+ Nova instância", () => Edit(null), true)));
         AddLaunchStatus(body); if (data.Instances.Count == 0) body.Controls.Add(LabelText("Crie uma instância para preparar o Minecraft Vanilla."));
         foreach (var instance in data.Instances)
         {
-            var ready = File.Exists(Path.Combine(root, "instances", instance.GameVersion, instance.Id, "nerd-installed.txt"));
+            var ready=InstanceReady(instance);
             var card = Card(Math.Min(760, WidthForPage));
             var instanceDetails=Column(); instanceDetails.Controls.Add(LabelText(instance.Name,15,Ink,true,card.Width-124));
-            instanceDetails.Controls.Add(LabelText("Minecraft " + instance.GameVersion + "   ·   Vanilla   ·   " +
+            instanceDetails.Controls.Add(LabelText("Minecraft " + instance.GameVersion + "   ·   "+Vanilla.LoaderName(instance.Loader)+" "+(instance.LoaderVersion??"")+"   ·   " +
                 instance.Memory.ToString("N0") + " MiB   ·   " + (ready ? "Instalada" : "A instalar"), 10, ready ? Blue : Muted,false,card.Width-124)); card.Controls.Add(Row(new InstanceLogo(grass),instanceDetails));
             card.Controls.Add(Row(Btn(ready ? "▶ Jogar" : "Instalar", () => Play(instance, ready), true),
                 Btn("Editar versão e perfil", () => Edit(instance)),
@@ -32,7 +39,7 @@ internal sealed partial class Dashboard
             card.Controls.Add(Row(
                 Btn("Duplicar perfil", () =>
                 {
-                    data.Instances.Add(new Instance { GameVersion = instance.GameVersion, Id = Guid.NewGuid().ToString("N"), Name = (instance.Name.Length > 40 ? instance.Name.Substring(0, 40) : instance.Name) + " (cópia)", Memory = instance.Memory });
+                    data.Instances.Add(new Instance { GameVersion = instance.GameVersion, Loader=instance.Loader,LoaderVersion=instance.LoaderVersion, Id = Guid.NewGuid().ToString("N"), Name = (instance.Name.Length > 40 ? instance.Name.Substring(0, 40) : instance.Name) + " (cópia)", Memory = instance.Memory });
                     Save("Instâncias");
                 }),
                 Btn("Remover", () =>
@@ -55,10 +62,10 @@ internal sealed partial class Dashboard
             name.Text = source == null ? "Minecraft Vanilla" : source.Name;
             dialog.ClientSize = new Size(600, 600);
             var ram = Number(source == null ? data.Memory : source.Memory, 1024, 16384, 256);
-            fields.Controls.Add(LabelText("Configure a versão e a memória do Minecraft Vanilla.", 11, Muted, false, 520));
+            fields.Controls.Add(LabelText("Configure a versão, o loader e a memória do Minecraft.", 11, Muted, false, 520));
             Field(fields, "Nome da instância", name);
             var versions = VersionPicker(dialog, fields, source == null ? Vanilla.DefaultVersion : source.GameVersion);
-            Field(fields, "RAM máxima (MiB)", ram);
+            ComboBox loader,loaderVersion;LoaderPicker(dialog,fields,versions,source,out loader,out loaderVersion); Field(fields, "RAM máxima (MiB)", ram);
             fields.Controls.Add(LabelText("Cada versão mantém sua própria pasta de mundos.", 9, Muted, false, 365));
             bool installNow = false;
             Instance saved = null;
@@ -69,8 +76,8 @@ internal sealed partial class Dashboard
                     PopupMessage(dialog, "Informe o nome e use RAM em múltiplos de 256 MiB.");
                     return;
                 }
-                var instance = source ?? new Instance { Id = Guid.NewGuid().ToString("N") };
-                instance.GameVersion = (string)versions.SelectedItem;
+                string kind=loader.SelectedIndex==1?"fabric":loader.SelectedIndex==2?"quilt":loader.SelectedIndex==0?null:loader.SelectedIndex==3?"forge":"neoforge";string selected=kind==null?null:loaderVersion.SelectedItem as string;if(!Vanilla.CompatibleLoader(kind,versions.SelectedItem as string,selected)){PopupMessage(dialog,"Selecione um loader disponível e uma versão oficial.");return;} if(source!=null&&(source.Loader??"")!=(kind??"")){PopupMessage(dialog,"Crie uma nova instância para trocar o tipo de loader e preservar seus mundos.");return;} var instance = source ?? new Instance { Id = Guid.NewGuid().ToString("N") };
+                instance.GameVersion = (string)versions.SelectedItem; instance.Loader=kind;instance.LoaderVersion=selected;
                 instance.Name = name.Text.Trim();
                 instance.Memory = (int)ram.Value;
                 if (source == null) data.Instances.Insert(0, instance);
@@ -493,7 +500,7 @@ internal sealed partial class Dashboard
         var java = data.Java;
         var id = instance.Id;
         var memory = instance.Memory;
-        var version = instance.GameVersion;
+        var version = instance.GameVersion; var selectedLoader=instance.Loader;var selectedLoaderVersion=instance.LoaderVersion;
         IProgress<string> progress = new Progress<string>(value => {
             if (preparation != operation || operation.IsCancellationRequested) return;
             activity = value; if(launch&&value=="Minecraft em execução.")RecordLastPlayed(id); ReportInstanceActivity(value);
@@ -506,7 +513,7 @@ internal sealed partial class Dashboard
                     selectedAccount = MicrosoftAuth.Renew(selectedAccount); MicrosoftAuth.SaveSession(root, selectedAccount);
                     Invoke((Action)(() => { microsoftAccount = selectedAccount; RefreshAvatar(); }));
                 }
-                var process = Vanilla.Prepare(root, player, memory, java, progress.Report, id, version, operation.Token, selectedAccount);
+                var process = Vanilla.Prepare(root, player, memory, java, progress.Report, id, version, operation.Token, selectedAccount,selectedLoader,selectedLoaderVersion);
                 if (!launch) return 0;
                 Invoke((Action)(() => { canCancel = false; UpdateActivityView(); }));
                 operation.Token.ThrowIfCancellationRequested();

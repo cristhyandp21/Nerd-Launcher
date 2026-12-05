@@ -15,7 +15,7 @@ using System.Web.Script.Serialization;
 internal static partial class Vanilla
 {
     internal const string DefaultVersion = "1.21.1";
-    internal const string UserAgent = "RN-Team/Nerd-Launcher/0.28.1 (https://redenerds.com.br)";
+    internal const string UserAgent = "RN-Team/Nerd-Launcher/0.29.0 (https://redenerds.com.br)";
     private const string Manifest = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
     private static readonly string[] MojangMeta = { "piston-meta.mojang.com" };
     private static readonly string[] MojangData = { "piston-meta.mojang.com", "piston-data.mojang.com", "libraries.minecraft.net", "resources.download.minecraft.net" };
@@ -115,7 +115,7 @@ internal static partial class Vanilla
         token.ThrowIfCancellationRequested();
         if (Valid(path, hash, size)) return;
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        var temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
+        var temp = Path.Combine(Path.GetDirectoryName(path),".nerd-"+Guid.NewGuid().ToString("N")+".part");
         try
         {
             bool available = false;
@@ -180,24 +180,24 @@ internal static partial class Vanilla
     }
 
     internal static ProcessStartInfo Prepare(string root, string name, int memory, string java, Action<string> report,
-        string instanceId = null, string gameVersion = DefaultVersion, CancellationToken token = default(CancellationToken), MicrosoftSession account = null)
+        string instanceId = null, string gameVersion = DefaultVersion, CancellationToken token = default(CancellationToken), MicrosoftSession account = null, string loader = null, string loaderVersion = null)
     {
         if (!Regex.IsMatch(name, @"\A[A-Za-z0-9_]{3,16}\z") || memory < 1024 || memory > 16384)
             throw new ArgumentException("Escolha um apelido válido e RAM entre 1024 e 16384 MiB.");
-        if (!Supports(gameVersion)) throw new ArgumentException("Versão Vanilla incompatível.");
+        if (!Supports(gameVersion)||!CompatibleLoader(loader,gameVersion,loaderVersion)) throw new ArgumentException("Versão ou loader incompatível.");
         if (!Environment.Is64BitOperatingSystem)
             throw new ArgumentException("É necessário um sistema Windows x64.");
         if (root.Contains(";")) throw new IOException("A pasta do launcher contém ponto e vírgula.");
         if (instanceId != null && !Regex.IsMatch(instanceId, @"\A[a-f0-9]{32}\z")) throw new ArgumentException("Identificador de instância inválido.");
         Directory.CreateDirectory(root);
         using (var gate = new FileStream(Path.Combine(root, "installation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
-            return PrepareLocked(root, name, memory, java, report, instanceId, gameVersion, token, account);
+            return PrepareLocked(root, name, memory, java, report, instanceId, gameVersion, token, account,loader,loaderVersion);
     }
 
     private static ProcessStartInfo PrepareLocked(string root, string name, int memory, string java, Action<string> report,
-        string instanceId, string gameVersion, CancellationToken token, MicrosoftSession account)
+        string instanceId, string gameVersion, CancellationToken token, MicrosoftSession account,string loader,string loaderVersion)
     {
-        var existing = LocalInstalls();
+        var existing = new string[0];
         report("Lendo a versão " + gameVersion + ".");
         var details = ReadMetadata(root, gameVersion, existing, token);
         var runtime = Object(details["javaVersion"]);
@@ -213,7 +213,7 @@ internal static partial class Vanilla
         var client = Path.Combine(root, gameVersion + ".jar");
         Artifact(Object(Object(details["downloads"])["client"]), client, existing, "versions/" + gameVersion + "/" + gameVersion + ".jar", token);
         var classpath = PrepareLibraries(details, root, natives, existing, token);
-        classpath.Add(client);
+        LoaderProfile modded=null; if(!string.IsNullOrEmpty(loader)){modded=ForgeFamily(loader)?PrepareForgeLoader(root,gameVersion,loader,loaderVersion,java,client,Path.Combine(root,gameVersion+".json"),report,token):PrepareLoader(root,gameVersion,loader,loaderVersion,report,token);classpath=MergeLoaderLibraries(classpath,modded.Libraries);Directory.CreateDirectory(Path.Combine(game,"mods"));} classpath.Add(client);
 
         var assets = Path.Combine(root, "assets");
         var index = Object(details["assetIndex"]);
@@ -241,7 +241,7 @@ internal static partial class Vanilla
         });
 
         var args = new List<string> { "-Xmx" + memory + "M", "-Dlog4j2.formatMsgNoLookups=true",
-            "-Dminecraft.launcher.brand=NerdLauncher", "-Dminecraft.launcher.version=0.28.1",
+            "-Dminecraft.launcher.brand=NerdLauncher", "-Dminecraft.launcher.version=0.29.0",
             "-Djava.library.path=" + natives, "-Djna.tmpdir=" + natives,
             "-Dorg.lwjgl.system.SharedLibraryExtractPath=" + natives, "-Dio.netty.native.workdir=" + natives };
         if (major >= 25) { args.Add("--enable-native-access=ALL-UNNAMED"); args.Add("--sun-misc-unsafe-memory-access=allow"); }
@@ -254,15 +254,15 @@ internal static partial class Vanilla
             Artifact(log, target, existing, relative, token);
             args.Add("-Dlog4j.configurationFile=" + new Uri(target).AbsoluteUri);
         }
-        args.AddRange(new[] { "-cp", string.Join(";", classpath), "net.minecraft.client.main.Main",
-            "--username", name, "--version", gameVersion, "--gameDir", game, "--assetsDir", assets,
+        if(modded!=null)args.AddRange(modded.Jvm); args.AddRange(new[] { "-cp", string.Join(";", classpath), modded==null?"net.minecraft.client.main.Main":modded.Main,
+            "--username", name, "--version", modded==null?gameVersion:modded.Id, "--gameDir", game, "--assetsDir", assets,
             "--assetIndex", indexId, "--uuid", id, "--accessToken", account == null ? "0" : account.AccessToken, "--versionType", "release" });
         var modern = details.ContainsKey("arguments") ? (object[])Object(details["arguments"])["game"] : new object[0];
         if (modern.Length == 0 || modern.Contains("--userType")) args.AddRange(new[] { "--userType", account == null ? "legacy" : "msa" });
         if (modern.Contains("--clientId")) args.AddRange(new[] { "--clientId", account == null ? "" : MicrosoftAuth.ClientId });
         if (modern.Contains("--xuid")) args.AddRange(new[] { "--xuid", "" });
 
-        var start = new ProcessStartInfo(java, string.Join(" ", args.Select(Quote))) {
+        if(modded!=null)args.AddRange(modded.Game); var start = new ProcessStartInfo(java, string.Join(" ", args.Select(Quote))) {
             WorkingDirectory = game, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
         };
         foreach (string variable in new[] { "_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS" })
@@ -270,7 +270,7 @@ internal static partial class Vanilla
         token.ThrowIfCancellationRequested();
         if (!InstanceServers.Seed(root, game))
             report("Não foi possível adicionar os endereços à lista Multiplayer existente. Eles estão disponíveis na aba Servidores.");
-        AtomicText(Path.Combine(game, "nerd-installed.txt"), gameVersion);
+        AtomicText(Path.Combine(game, "nerd-installed.txt"), gameVersion+(modded==null?"":"|"+loader+"|"+loaderVersion));
         return start;
     }
 

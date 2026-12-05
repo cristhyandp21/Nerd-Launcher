@@ -12,7 +12,7 @@ using System.Web.Script.Serialization;
 public sealed class Instance
 {
     public Instance() { GameVersion = Vanilla.DefaultVersion; }
-    public string GameVersion { get; set; }
+    public string GameVersion { get; set; } public string Loader { get; set; } public string LoaderVersion { get; set; }
     public string Id { get; set; }
     public string Name { get; set; }
     public int Memory { get; set; }
@@ -51,7 +51,7 @@ public sealed class Preferences
         if (new FileInfo(path).Length > 1024 * 1024) throw new InvalidDataException("O arquivo de configuração excede o limite.");
         var data = new JavaScriptSerializer().Deserialize<Preferences>(File.ReadAllText(path));
         if (data == null || data.Instances == null || data.Servers == null ||
-            data.Instances.Any(item => item == null || !Vanilla.Supports(item.GameVersion) || string.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 48 || !Regex.IsMatch(item.Id ?? "", @"\A[a-f0-9]{32}\z") || !MemoryValid(item.Memory)) ||
+            data.Instances.Any(item => item == null || !Vanilla.Supports(item.GameVersion) || !Vanilla.CompatibleLoader(item.Loader,item.GameVersion,item.LoaderVersion) || string.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 48 || !Regex.IsMatch(item.Id ?? "", @"\A[a-f0-9]{32}\z") || !MemoryValid(item.Memory)) ||
             data.Instances.Select(item => item.Id).Distinct().Count() != data.Instances.Count ||
             data.Servers.Any(server => !ValidServer(server)) ||
             !MemoryValid(data.Memory) || !NicknameValid(data.Nickname) || (data.AccountMode != null && data.AccountMode != "offline" && data.AccountMode != "microsoft"))

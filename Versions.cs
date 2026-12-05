@@ -71,7 +71,7 @@ internal sealed partial class Dashboard
         };
         picker.Items.AddRange(Vanilla.AvailableReleases(root).Concat(new[] { selected }).Distinct().ToArray());
         picker.SelectedItem = selected;
-        Field(owner, "Versão do Minecraft Vanilla", picker);
+        Field(owner, "Versão do Minecraft", picker);
         var refresh = Btn("Atualizar catálogo da Mojang", null); refresh.Width = 270;
         refresh.Click += async (sender, e) =>
         {
