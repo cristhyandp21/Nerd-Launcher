@@ -213,10 +213,7 @@ internal sealed partial class Dashboard
             created = await Task.Run(() => {
                 var path=Vanilla.SavePack(root,pack,release,progress.Report,operation.Token);
                 var profile=Vanilla.InstallPackFiles(root,path,pack,release,id,memory,progress.Report,operation.Token);
-                try{
-                    byte[] icon=pack.IconBytes??PackIcons.Load(root,pack);
-                    if(icon!=null&&icon.Length<=512*1024){string dir=Path.Combine(root,"instance-icons");Directory.CreateDirectory(dir);File.WriteAllBytes(Path.Combine(dir,id+".png"),icon);}
-                }catch(IOException){}catch(UnauthorizedAccessException){}
+                InstancePackArt.Ensure(root,profile,pack);
                 return profile;
             });
             // Save the new profile even if the game preparation fails, so it can be retried without reinstalling mods.
@@ -232,13 +229,7 @@ internal sealed partial class Dashboard
     private Image InstanceArt(Instance instance)
     {
         if(string.IsNullOrEmpty(instance.PackProjectId))return grass;
-        try{
-            string path=Path.Combine(root,"instance-icons",instance.Id+".png");
-            if(!File.Exists(path)||new FileInfo(path).Length>512*1024)return grass;
-            using(var stream=File.OpenRead(path))using(var image=Image.FromStream(stream,false,true)){
-                if(image.Width<=192&&image.Height<=192)return new Bitmap(image);
-            }
-        }catch(ArgumentException){}catch(IOException){}catch(UnauthorizedAccessException){}
+        try{var bytes=InstancePackArt.Read(root,instance);if(bytes!=null){using(var stream=new MemoryStream(bytes))using(var img=Image.FromStream(stream,false,true))return new Bitmap(img);}}catch(Exception){}
         return grass;
     }
     private Control InstanceIcon(Instance instance)

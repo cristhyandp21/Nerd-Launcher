@@ -41,7 +41,7 @@ internal static partial class Vanilla
     }
     internal static void TestRnOfficial(){string root=Path.Combine(Path.GetTempPath(),"nerd-official-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);try{foreach(var server in PortalCatalog.Included().Servers){var pack=RnPackFor(server);if(pack==null)continue;var archive=RnArchive(root,pack,Console.WriteLine,CancellationToken.None);CfInstallPackArchive(root,archive,"rn-"+pack.Slug,pack.Hash,server.Name,pack.Version,4096,Console.WriteLine,CancellationToken.None,pack.Game,true);var start=new System.Diagnostics.ProcessStartInfo("java.exe");RnQuickPlay(start,pack.Host,pack.Game);if(!start.Arguments.EndsWith(pack.Host,StringComparison.Ordinal))throw new IOException("QuickPlay failed");}}finally{Directory.Delete(root,true);}}
     internal static Instance InstallRnPack(string root,RnPack pack,string name,int memory,Action<string> report,CancellationToken token){
-        return CfInstallPackArchive(root,RnArchive(root,pack,report,token),"rn-"+pack.Slug,pack.Hash,name,pack.Version,memory,report,token,pack.Game);
+        var profile=CfInstallPackArchive(root,RnArchive(root,pack,report,token),"rn-"+pack.Slug,pack.Hash,name,pack.Version,memory,report,token,pack.Game);InstancePackArt.Ensure(root,profile);return profile;
     }
 }
 internal sealed partial class Dashboard

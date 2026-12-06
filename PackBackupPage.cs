@@ -73,7 +73,7 @@ internal sealed partial class Dashboard
             string id=Guid.NewGuid().ToString("N");
             await Task.Run(()=>Vanilla.RestoreCompactPackBackup(root,archive,original,successor,id,progress.Report,operation.Token));
             string suffix=" (restaurado)";
-            var created=new Instance{Id=id,Name=original.Name.Substring(0,Math.Min(original.Name.Length,48-suffix.Length))+suffix,GameVersion=original.GameVersion,Loader=original.Loader,LoaderVersion=original.LoaderVersion,PackProjectId=original.PackProjectId,PackReleaseId=original.PackReleaseId,PackVersion=original.PackVersion,Memory=original.Memory};
+            var created=new Instance{Id=id,Name=original.Name.Substring(0,Math.Min(original.Name.Length,48-suffix.Length))+suffix,GameVersion=original.GameVersion,Loader=original.Loader,LoaderVersion=original.LoaderVersion,PackProjectId=original.PackProjectId,PackReleaseId=original.PackReleaseId,PackVersion=original.PackVersion,PackProvider=original.PackProvider,Memory=original.Memory}; InstancePackArt.Copy(root,original,created);
             data.Instances.Insert(0,created);
             try{PersistTrayPreferences();}catch{data.Instances.Remove(created);throw;}
             activity="Backup restaurado em nova instância.";

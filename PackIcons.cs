@@ -46,7 +46,7 @@ internal static class PackIcons
         } catch (Exception) { return null; }
     }
 
-    private static byte[] ConvertIcon(byte[] raw)
+    internal static byte[] ConvertIcon(byte[] raw)
     {
         using (var input = new MemoryStream(raw))
         {

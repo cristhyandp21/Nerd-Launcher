@@ -1,3 +1,16 @@
+# Nerd Launcher 0.33.2
+
+- Logos oficiais de modpacks CurseForge e Modrinth nas instâncias instaladas.
+- Identidade visual dos servidores oficiais da Rede Nerd nas respectivas instâncias.
+- Recuperação de logos ausentes ao abrir a biblioteca de instâncias, sem reinstalar o modpack.
+- Cache local de imagens PNG, limitado e validado; funcionamento offline com imagens já salvas.
+- Preservação da logo em migrações e restaurações de perfis.
+- Minecraft Vanilla mantém o bloco de grama; imagem padrão quando a logo não está disponível.
+
+A atualização não remove mundos, mods ou contas. As limitações de assinatura Authenticode e auditoria independente permanecem.
+
+---
+
 # Nerd Launcher 0.33.1
 
 - Nova seção Manutenção em Configurações, com botão Desinstalar launcher.

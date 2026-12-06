@@ -127,7 +127,7 @@ internal sealed partial class Dashboard
         activity="Preparando atualizacao de "+instance.Name;BeginHomeTransfer(instance.Name);Go("Downloads");
         IProgress<string> progress=new Progress<string>(value=>{if(preparation==operation&&!operation.IsCancellationRequested){activity=value;UpdateActivityView();}});
         try{
-            var created=await Task.Run(()=>{var next=Vanilla.MigratePack(root,instance,target,progress.Report,operation.Token);Vanilla.CreateCompactPackBackup(root,instance,next,progress.Report,operation.Token);return next;});
+            var created=await Task.Run(()=>{var next=Vanilla.MigratePack(root,instance,target,progress.Report,operation.Token);Vanilla.CreateCompactPackBackup(root,instance,next,progress.Report,operation.Token);InstancePackArt.Copy(root,instance,next);InstancePackArt.Ensure(root,next);return next;});
             // Original profile and directory remain usable even after a power failure.
             string original=instance.Name;int index=data.Instances.IndexOf(instance);
             string suffix=" (backup)";instance.Name=original.Substring(0,Math.Min(original.Length,48-suffix.Length))+suffix;

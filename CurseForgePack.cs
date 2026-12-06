@@ -90,6 +90,6 @@ internal static partial class Vanilla
         var meta=Object(CurseForgeCatalog.Read("mods/"+pack.Id)["data"]);
         if(CfValue(meta,"id")!=pack.Id||CfValue(meta,"classId")!="4471"||!string.Equals(CfValue(meta,"allowModDistribution"),"True",StringComparison.OrdinalIgnoreCase))throw new IOException("Distribuicao do modpack nao autorizada.");
         Directory.CreateDirectory(root);string archive=CfCacheFile(root,f,token);
-        return CfInstallPackArchive(root,archive,pack.Id,CfValue(f,"id"),pack.Title,CfValue(f,"displayName"),memory,report,token);
+        var profile=CfInstallPackArchive(root,archive,pack.Id,CfValue(f,"id"),pack.Title,CfValue(f,"displayName"),memory,report,token);InstancePackArt.Ensure(root,profile,InstancePackArt.FromCurseForge(meta,pack.Id));return profile;
     }
 }

@@ -72,7 +72,7 @@ internal sealed partial class Dashboard
                     created=await Task.Run(()=>Vanilla.CfInstallCatalogPack(root,pack,file,memory,((IProgress<string>)progress).Report,operation.Token));
                     data.Instances.Insert(0,created);
                     try{PersistTrayPreferences();}catch{data.Instances.Remove(created);created=null;throw;}
-                    try{byte[] icon=pack.IconBytes;if(icon!=null&&icon.Length<=512*1024){string dir=Path.Combine(root,"instance-icons");Directory.CreateDirectory(dir);File.WriteAllBytes(Path.Combine(dir,created.Id+".png"),icon);}}catch(IOException){}catch(UnauthorizedAccessException){}
+
                 }
             }else{
                 DateTime? cached=null;

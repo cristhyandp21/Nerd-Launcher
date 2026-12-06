@@ -87,7 +87,7 @@ internal static partial class Vanilla
             var publicProfile=CfInstallCatalogPack(root,new Pack{Id="1280117",Title="Vanilla + JEI"},publicPack,4096,Console.WriteLine,CancellationToken.None);
             var publicDir=Path.Combine(root,"instances",publicProfile.GameVersion,publicProfile.Id);
             if(publicProfile.PackProvider!="curseforge"||publicProfile.Loader!="neoforge"||!Directory.Exists(publicDir)||Directory.GetFiles(Path.Combine(publicDir,"mods"),"*.jar").Length<1)throw new IOException("Public pack install failed");
-            Console.WriteLine("PASS real public CurseForge modpack ("+Directory.GetFiles(Path.Combine(publicDir,"mods"),"*.jar").Length+" mods)");
+            if(InstancePackArt.Read(root,publicProfile)==null)throw new IOException("Missing installed CurseForge icon"); Console.WriteLine("PASS installed CurseForge icon"); var mrArt=new Instance{Id=Guid.NewGuid().ToString("N"),PackProjectId=mrProject.Id}; if(!InstancePackArt.Ensure(root,mrArt)||InstancePackArt.Read(root,mrArt)==null)throw new IOException("Missing Modrinth icon");Console.WriteLine("PASS recovered Modrinth icon");Console.WriteLine("PASS real public CurseForge modpack ("+Directory.GetFiles(Path.Combine(publicDir,"mods"),"*.jar").Length+" mods)");
         }finally{Directory.Delete(root,true);}
     }
 }

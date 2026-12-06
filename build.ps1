@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.33.1.exe'),
+    [string]$Output = (Join-Path $PSScriptRoot 'bin\Nerd-Launcher-0.33.2.exe'),
     [string]$WebViewSdk = (Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.2903.40'),
     [string]$PackageDirectory = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory), [switch]$CompileOnly, [string]$AuthorizedDirectory
 )
@@ -59,7 +59,7 @@ if ($AuthorizedDirectory) {
         }
     }
 }
-foreach ($source in 'AssemblyInfo', 'Dashboard', 'Interaction', 'Pages', 'Product', 'Vanilla', 'Versions', 'GameFiles', 'Runtime', 'Modrinth', 'NetworkPages', 'PortalCatalog', 'PortalReader', 'PortalSdk','PortalImages', 'InstanceServers', 'MinecraftDns', 'MicrosoftAuth','AuthReturnPage','InstanceActivation','PackIcons','LauncherSplash','ModernScroll','SpotlightCarousel','NerdProgress','Popup','PopupTheme','PopupInputs','ModernInputs','PlayerHead','NetworkStatusTile','SearchBar','SkinService','SkinPreview','SkinManager','QuickSearch','PopularShortcuts','HomeServers','Tray','LauncherUpdates','LauncherUninstall','Privacy','LoaderProfiles','ForgeLoaders','PackInstaller','ModManager','ModManagerPage','PackRepair','PackManager','PackMigration','PackBackup','PackRestore','PackBackupPage','OfficialPackManifest','OfficialPackPage','CurseForgeCatalog','CurseForgePage','CurseForgeInstall','CurseForgeDependencies','CurseForgeTests','CurseForgePack','CurseForgeSources','OfficialCurseForge','OfficialPackIntegrationTests','ExplorePlay','VisualPacks','VisualPacksPage','StyledSelect','StableRendering','StyledSelectTests','NavigationHistory','ServerCards','MultiAccounts','MultiAccountsPage','TrustedCache','UpdateSignature','SignedUpdateInstaller') {
+foreach ($source in 'AssemblyInfo', 'Dashboard', 'Interaction', 'Pages', 'Product', 'Vanilla', 'Versions', 'GameFiles', 'Runtime', 'Modrinth', 'NetworkPages', 'PortalCatalog', 'PortalReader', 'PortalSdk','PortalImages', 'InstanceServers', 'MinecraftDns', 'MicrosoftAuth','AuthReturnPage','InstanceActivation','PackIcons','InstancePackArt','LauncherSplash','ModernScroll','SpotlightCarousel','NerdProgress','Popup','PopupTheme','PopupInputs','ModernInputs','PlayerHead','NetworkStatusTile','SearchBar','SkinService','SkinPreview','SkinManager','QuickSearch','PopularShortcuts','HomeServers','Tray','LauncherUpdates','LauncherUninstall','Privacy','LoaderProfiles','ForgeLoaders','PackInstaller','ModManager','ModManagerPage','PackRepair','PackManager','PackMigration','PackBackup','PackRestore','PackBackupPage','OfficialPackManifest','OfficialPackPage','CurseForgeCatalog','CurseForgePage','CurseForgeInstall','CurseForgeDependencies','CurseForgeTests','CurseForgePack','CurseForgeSources','OfficialCurseForge','OfficialPackIntegrationTests','ExplorePlay','VisualPacks','VisualPacksPage','StyledSelect','StableRendering','StyledSelectTests','NavigationHistory','ServerCards','MultiAccounts','MultiAccountsPage','TrustedCache','UpdateSignature','SignedUpdateInstaller') {
     $options += Join-Path $PSScriptRoot ($source + '.cs')
 }
 & $compiler @options
