@@ -1,0 +1,202 @@
+﻿{
+    "name":  "Nerd Launcher",
+    "version":  "0.33.1",
+    "scope":  "Direct embedded resources and managed references only; downloaded Java, Minecraft, mods and transitive dependencies excluded",
+    "exeSha256":  "9cd100904fb3e8ffca3eb7f4905a3d944df275159897b5ee095e5fd81edaa36b",
+    "sdk":  {
+                "name":  "Microsoft.Web.WebView2",
+                "version":  "1.0.2903.40",
+                "nugetSha256":  "ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74",
+                "runtime":  "Separate Microsoft Edge WebView2 Runtime",
+                "imageCodec":  "Optional installed Windows WIC WebP codec; no bundled codec"
+            },
+    "assemblyReferences":  [
+                               {
+                                   "name":  "mscorlib",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                               },
+                               {
+                                   "name":  "System.Windows.Forms",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                               },
+                               {
+                                   "name":  "System.Drawing",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
+                               },
+                               {
+                                   "name":  "System",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                               },
+                               {
+                                   "name":  "System.Core",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                               },
+                               {
+                                   "name":  "System.IO.Compression",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.IO.Compression, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                               },
+                               {
+                                   "name":  "System.Web.Extensions",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.Web.Extensions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+                               },
+                               {
+                                   "name":  "Microsoft.Web.WebView2.Core",
+                                   "assemblyVersion":  "1.0.2903.40",
+                                   "fullName":  "Microsoft.Web.WebView2.Core, Version=1.0.2903.40, Culture=neutral, PublicKeyToken=2a8ab48044d2601e"
+                               },
+                               {
+                                   "name":  "System.Xml",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                               },
+                               {
+                                   "name":  "System.Security",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.Security, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
+                               },
+                               {
+                                   "name":  "PresentationCore",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "PresentationCore, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+                               },
+                               {
+                                   "name":  "System.Web",
+                                   "assemblyVersion":  "4.0.0.0",
+                                   "fullName":  "System.Web, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
+                               }
+                           ],
+    "embeddedResources":  [
+                              {
+                                  "sha256":  "88a3b62f45225a811cdb85df6dfd95c2bff9a0e43e3b04f813b125eaca56cc9f",
+                                  "name":  "portal.core.dll",
+                                  "size":  603712
+                              },
+                              {
+                                  "sha256":  "462b36fd1be6ca9f7563466a89e57c41ef4a4def3e0a84fa885d203aea4a3aaf",
+                                  "name":  "portal.loader.dll",
+                                  "size":  165968
+                              },
+                              {
+                                  "sha256":  "6b869445ad579d33245e4308da5c55b57600af8f62c03da3bb680d7a5fe95f4d",
+                                  "name":  "WebView2-notices.txt",
+                                  "size":  381
+                              },
+                              {
+                                  "sha256":  "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+                                  "name":  "WebView2-LICENSE.txt",
+                                  "size":  1487
+                              },
+                              {
+                                  "sha256":  "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90",
+                                  "name":  "WebView2-NOTICE.txt",
+                                  "size":  3894
+                              },
+                              {
+                                  "sha256":  "64137b08ae2d5784f1a4af6041605b6e33fcb50204c0689cfd3120d310940db9",
+                                  "name":  "nerd.ico",
+                                  "size":  98849
+                              },
+                              {
+                                  "sha256":  "170d609841c21d9bfb9342e845dc862c1d357df25b5cc6f18b2a0150f272f014",
+                                  "name":  "portal-snapshot.json",
+                                  "size":  1956124
+                              },
+                              {
+                                  "sha256":  "19da514da81b35b7a8803ff90f2947f18490d7b18accbad4056d9ab4aa6efb00",
+                                  "name":  "privacy-policy.md",
+                                  "size":  10789
+                              },
+                              {
+                                  "sha256":  "c1737daa5dc92094e1d302b624609a3e2c2bc00c3f303d09f7fb995f566a3cb3",
+                                  "name":  "vanilla-grass.png",
+                                  "size":  1026292
+                              },
+                              {
+                                  "sha256":  "0a1b522b2dd601017b6f36ebf38df5b49222ab22cab5f68a4cb084b805fc933c",
+                                  "name":  "Rn_Team_Animada.gif",
+                                  "size":  9120464
+                              },
+                              {
+                                  "sha256":  "3294e7cfe0a88733d4864b1f126df0edebec2c316acfaed296075c23ca317ac9",
+                                  "name":  "auth-logo.gif",
+                                  "size":  493274
+                              },
+                              {
+                                  "sha256":  "fdda7879f580b7b0a11ad35f04670bef0e9632ef3a437c9e2be1f7b8848faa24",
+                                  "name":  "auth-logo-still.png",
+                                  "size":  28805
+                              },
+                              {
+                                  "sha256":  "fbde4b409eb8051c4b03c30feda9bdf91724928924e49912c03e4a3eec897fb6",
+                                  "name":  "wordmark.png",
+                                  "size":  20822
+                              },
+                              {
+                                  "sha256":  "317efeb3807892679a0835d1da499d597ce7b7322fea41e1a06e1d9d56a06d31",
+                                  "name":  "rabbit.png",
+                                  "size":  8229
+                              },
+                              {
+                                  "sha256":  "179ab28437ae7da26fab3c4ef2f419be8152f58a56832a934c4ef6441219aef2",
+                                  "name":  "city.jpg",
+                                  "size":  130450
+                              },
+                              {
+                                  "sha256":  "563f28a559b20e0ccb85245cd42069713308a8cde8d8536679f06fa93268cbe4",
+                                  "name":  "farm.jpg",
+                                  "size":  161414
+                              },
+                              {
+                                  "sha256":  "9954b5e35b2e8628b920367d4e19c7ecec54b6c02a558d990e08062246a10f72",
+                                  "name":  "castle.jpg",
+                                  "size":  162354
+                              },
+                              {
+                                  "sha256":  "160b6c1c14803b8a75cb895e493c585a33fbc766ca45eb21a812bcc11a0d8e10",
+                                  "name":  "sky.jpg",
+                                  "size":  167668
+                              },
+                              {
+                                  "sha256":  "e92a827205a629b38a177f8299632941197e29216b81f365d1707ad6487f31dd",
+                                  "name":  "sidebar.jpg",
+                                  "size":  14192
+                              },
+                              {
+                                  "sha256":  "9d7875a0591cea7f79d199766418c45d30738a597475052079460bc56d4bc266",
+                                  "name":  "authorized.1232977.9543622.bin",
+                                  "size":  499675
+                              },
+                              {
+                                  "sha256":  "51c047a49f2a297dbfd605849d85dba1c72a718e12098f4181eadde6ba7b225c",
+                                  "name":  "authorized.1232977.9543622.manifest",
+                                  "size":  231
+                              },
+                              {
+                                  "sha256":  "3ac653397b59ee587e7f9c109d57c29ef6e6d47db9894d4623e48232620dc371",
+                                  "name":  "authorized.1232977.9543622.sig",
+                                  "size":  512
+                              },
+                              {
+                                  "sha256":  "4348651ddc34aeda7b84e5ec99ae49ff3a855918105471126744e5d1cbf46f39",
+                                  "name":  "authorized.1721405.9100896.bin",
+                                  "size":  13447602
+                              },
+                              {
+                                  "sha256":  "41aab7fad9ce261a3547ae4cb594cdb54be19e99c047445caae72573a5e6d267",
+                                  "name":  "authorized.1721405.9100896.manifest",
+                                  "size":  233
+                              },
+                              {
+                                  "sha256":  "4e0bd0c04172f1af882066b89202835912ea57af6eb1a25446bbd79fa7e4aeae",
+                                  "name":  "authorized.1721405.9100896.sig",
+                                  "size":  512
+                              }
+                          ]
+}

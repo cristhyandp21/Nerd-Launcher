@@ -1,3 +1,14 @@
+# Nerd Launcher 0.33.1
+
+- Nova seção Manutenção em Configurações, com botão Desinstalar launcher.
+- Confirmação personalizada e abertura do Setup registrado no Windows.
+- Encerramento completo do launcher; proteção durante jogos e operações.
+- Mundos, mods, contas, configurações e backups preservados.
+
+Requer instalação padrão registrada pelo Nerd Launcher Setup. Cópias portáteis não são removidas pelo botão. Sem Authenticode; revisão independente pendente.
+
+---
+
 # Nerd Launcher 0.33.0
 
 - CurseForge como catálogo padrão, com Modrinth alternativo, filtros e busca superior.

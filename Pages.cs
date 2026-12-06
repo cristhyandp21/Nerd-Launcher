@@ -389,7 +389,7 @@ internal sealed partial class Dashboard
             }
             catch (Exception error) { PopupMessage(this, ErrorText(error)); }
         }, true), Btn("Abrir pasta de dados", () => OpenFolder(root))));
-        body.Controls.Add(card); AddTraySettings(body); AddUpdateSettings(body); AddPrivacySettings(body);
+        body.Controls.Add(card); AddTraySettings(body); AddUpdateSettings(body); AddPrivacySettings(body); AddUninstallSettings(body);
     }
 
     private string launchInstance, launchMessage;
