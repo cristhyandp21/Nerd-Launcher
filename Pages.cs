@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 internal sealed partial class Dashboard
 {
-    private DateTime? searchCache;
+    private DateTime? searchCache; private bool exploreModrinth=false; private string exploreGame=""; private int exploreSort=0;
 
     private bool InstanceReady(Instance instance)
     {
@@ -24,17 +24,17 @@ internal sealed partial class Dashboard
     private void Instances(FlowLayoutPanel body)
     {
         body.Controls.Add(Row(LabelText("Minhas instâncias", 24, Ink, true), Btn("+ Nova instância", () => Edit(null), true)));
-        AddLaunchStatus(body); if (data.Instances.Count == 0) body.Controls.Add(LabelText("Crie uma instância para preparar o Minecraft Vanilla."));
+        AddLaunchStatus(body); HomeTransfers(body,WidthForPage); if (data.Instances.Count == 0) body.Controls.Add(LabelText("Crie uma instância para preparar o Minecraft Vanilla."));
         foreach (var instance in data.Instances)
         {
             var ready=InstanceReady(instance);
             var card = Card(Math.Min(760, WidthForPage));
             var instanceDetails=Column(); instanceDetails.Controls.Add(LabelText(instance.Name,15,Ink,true,card.Width-124));
             instanceDetails.Controls.Add(LabelText("Minecraft " + instance.GameVersion + "   ·   "+Vanilla.LoaderName(instance.Loader)+" "+(instance.LoaderVersion??"")+"   ·   " +
-                (string.IsNullOrEmpty(instance.PackVersion)?"":"Modrinth "+instance.PackVersion+" · ")+instance.Memory.ToString("N0") + " MiB   ·   " + (ready ? "Instalada" : "A instalar"), 10, ready ? Blue : Muted,false,card.Width-124)); card.Controls.Add(Row(InstanceIcon(instance),instanceDetails));
-            if(!string.IsNullOrEmpty(instance.PackReleaseId))card.Controls.Add(Btn("Reparar mods do pacote",()=>RepairOriginalMods(instance))); card.Controls.Add(Row(Btn(ready ? "▶ Jogar" : "Instalar", () => Play(instance, ready), true),
+                (string.IsNullOrEmpty(instance.PackVersion)?"":(instance.PackProvider=="curseforge"?"CurseForge ":"Modrinth ")+instance.PackVersion+" · ")+instance.Memory.ToString("N0") + " MiB   ·   " + (ready ? "Instalada" : "A instalar"), 10, ready ? Blue : Muted,false,card.Width-124)); card.Controls.Add(Row(InstanceIcon(instance),instanceDetails));
+            if(!string.IsNullOrEmpty(instance.PackReleaseId)&&instance.PackProvider!="curseforge")card.Controls.Add(Btn("Nerd Pack Manager",()=>ManagePack(instance),true)); card.Controls.Add(Row(TrackTransferButton(Btn(ready ? "▶ Jogar" : "Instalar", () => Play(instance, ready), true),instance.Name),
                 Btn("Editar versão e perfil", () => Edit(instance)), Btn("Gerenciar mods",()=>ManageMods(instance)), Btn("Recursos e shaders",()=>ManageVisuals(instance)),
-                ready ? Btn(string.IsNullOrEmpty(instance.PackReleaseId)?"Reparar arquivos":"Reparar Minecraft/loader", () => Play(instance, false)) : Btn("Instalar e jogar", () => Play(instance)),
+                ready ? Btn(string.IsNullOrEmpty(instance.PackReleaseId)?"Reparar arquivos":"Reparar Minecraft/loader", () => Play(instance, false)) : TrackTransferButton(Btn("Instalar e jogar", () => Play(instance)),instance.Name),
                 Btn("Abrir pasta", () => OpenFolder(Path.Combine(root, "instances", instance.GameVersion, instance.Id)))));
             card.Controls.Add(Row(
                 Btn("Duplicar perfil", () =>
@@ -105,29 +105,33 @@ internal sealed partial class Dashboard
 
     private void StartGlobalSearch()
     {
-        if (!searching) { query = global.Text.Trim(); filter = 0; Search(); }
+        if (!searching) { query = global.Text.Trim(); filter = 0; exploreModrinth=false; exploreGame=""; exploreSort=0; Search(); }
         else Go("Explorar");
     }
 
     private void Explore(FlowLayoutPanel body)
     {
-        body.Controls.Add(LabelText("Explorar modpacks", 24, Ink, true));
-        body.Controls.Add(LabelText("Modrinth · Catálogo público", 11, Blue));
-        var input = Input(320, 100);
-        input.Text = query;
-        input.AccessibleName = "Nome do modpack";
-        var loader = new StyledComboBox { Width = 168, BackColor = Surface, ForeColor = Ink, AccessibleName = "Loader" };
-        loader.Items.AddRange(new object[] { "Todos os loaders", "Fabric", "Forge", "NeoForge", "Quilt" });
-        loader.SelectedIndex = filter;
-        var button = Btn("Buscar", () => { query = input.Text.Trim(); filter = loader.SelectedIndex; Search(); }, true);
-        button.Enabled = !searching;
-        input.KeyDown += (sender, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; button.PerformClick(); } };
-        body.Controls.Add(Row(input, loader, button));
-        if (searching) { body.Controls.Add(LabelText("Consultando o Modrinth…", 10, Blue)); return; }
+        body.Controls.Add(LabelText("Explorar modpacks", 24, Ink, true));HomeTransfers(body,WidthForPage);
+
+        var input=Input(360,100);input.Text=query;input.AccessibleName="Pesquisar modpacks";
+        var game=new StyledComboBox{Width=160,BackColor=Surface,ForeColor=Ink,AccessibleName="Versão Minecraft"};
+        game.Items.Add("Todas as versões");game.Items.AddRange(Vanilla.AvailableReleases(root));game.SelectedIndex=Math.Max(0,game.Items.IndexOf(exploreGame));
+        var loader=new StyledComboBox{Width=160,BackColor=Surface,ForeColor=Ink,AccessibleName="Loader"};
+        loader.Items.AddRange(new object[]{"Todos os loaders","Fabric","Forge","NeoForge","Quilt"});loader.SelectedIndex=filter;
+        var sort=new StyledComboBox{Width=160,BackColor=Surface,ForeColor=Ink,AccessibleName="Ordenação"};
+        sort.Items.AddRange(new object[]{"Padrão","Atualizados","Mais recentes"});sort.SelectedIndex=exploreSort;
+        Action capture=()=>{query=input.Text.Trim();filter=loader.SelectedIndex;exploreGame=game.SelectedIndex<=0?"":(string)game.SelectedItem;exploreSort=sort.SelectedIndex;};
+        var cf=Btn("CurseForge",()=>{capture();SwitchExploreProvider(false);},!exploreModrinth);var mr=Btn("Modrinth",()=>{capture();SwitchExploreProvider(true);},exploreModrinth);cf.Enabled=mr.Enabled=!searching;body.Controls.Add(Row(cf,mr));
+        var button=Btn("Buscar",()=>{capture();Search();},true);button.Enabled=!searching;
+        input.KeyDown+=(sender,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;button.PerformClick();}};
+        body.Controls.Add(Row(input,button));
+        var clear=Btn("Limpar",()=>{query="";filter=0;exploreGame="";exploreSort=0;Search();});clear.Width=92;clear.Enabled=!searching;
+        body.Controls.Add(Row(game,loader,sort,clear));
+        if (searching) { body.Controls.Add(LabelText("Consultando "+(exploreModrinth?"Modrinth":"CurseForge")+"...", 10, Blue)); return; }
         if (packError.Length > 0) { body.Controls.Add(LabelText(packError, 10, Blue)); return; }
         if (packs == null)
         {
-            body.Controls.Add(LabelText("Os mais baixados do Modrinth aparecem aqui."));
+            body.Controls.Add(LabelText("Os modpacks mais baixados aparecem aqui."));
             if (IsHandleCreated && !testing) BeginInvoke((Action)(() => { if (!IsDisposed && current == "Explorar" && !searching && packs == null && packError.Length == 0) Search(); }));
             return;
         }
@@ -139,12 +143,13 @@ internal sealed partial class Dashboard
             var details = Column(); details.Controls.Add(LabelText(pack.Title, 15, Ink, true, card.Width - 152));
             details.Controls.Add(LabelText(pack.Author + "   ·   " + pack.Downloads.ToString("N0") + " downloads", 10, Blue));
             details.Controls.Add(LabelText(pack.Description, 10, Muted, false, card.Width - 152)); card.Controls.Add(Row(new PackLogo(pack), details));
-            card.Controls.Add(Row(Btn("Ver versões", () => ChoosePackRelease(pack), true),
-                Btn("Página no Modrinth ↗", () => OpenUrl("https://modrinth.com/modpack/" + pack.Id))));
+            card.Controls.Add(Row(TrackTransferButton(Btn("Jogar",()=>PlayLatestPack(pack,exploreGame,Loaders[filter]),true),pack.Title),Btn("Ver versões", () => {if(pack.Provider=="curseforge")ChooseCurseForgePack(pack,exploreGame,Loaders[filter]);else ChoosePackRelease(pack,exploreGame,Loaders[filter]);}),
+                Btn(pack.Provider=="curseforge"?"Página no CurseForge ↗":"Página no Modrinth ↗", () => {if(pack.Provider=="curseforge"){if(CurseForgeCatalog.ValidPage(pack.PageUrl))OpenUrl(pack.PageUrl);}else OpenUrl("https://modrinth.com/modpack/"+pack.Id);})));
             body.Controls.Add(card);
         }
     }
 
+    private void SwitchExploreProvider(bool modrinth){if(searching||exploreModrinth==modrinth)return;exploreModrinth=modrinth;packs=null;searchCache=null;packError="";Search();}
     private async void Search()
     {
         if (searching) return;
@@ -156,10 +161,10 @@ internal sealed partial class Dashboard
             var term = query;
             var loader = Loaders[filter];
             DateTime? saved = null;
-                        packs = await Task.Run(() => Pack.Search(term, loader, root, out saved));
+                        packs = await Task.Run(() => exploreModrinth?Pack.Search(term,loader,root,out saved,24,exploreGame,exploreSort):CurseForgeCatalog.Search(term,4471,exploreGame,loader,exploreSort));
             var results = packs;
             await Task.Run(() => Parallel.ForEach(results, new ParallelOptions { MaxDegreeOfParallelism = 6 }, pack => pack.IconBytes = PackIcons.Load(root, pack)));
-            try { var dir = new DirectoryInfo(Path.Combine(root, "catalog", "modrinth-icons")); if (dir.Exists) foreach (var old in dir.GetFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc).Skip(400)) old.Delete(); } catch (Exception) { }
+            try { var dir = new DirectoryInfo(Path.Combine(root, "catalog", exploreModrinth?"modrinth-icons":"curseforge-icons")); if (dir.Exists) foreach (var old in dir.GetFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc).Skip(400)) old.Delete(); } catch (Exception) { }
             searchCache = saved;
         }
         catch (Exception error) { packError = ErrorText(error); }
@@ -171,7 +176,7 @@ internal sealed partial class Dashboard
         body.Controls.Add(Row(LabelText("Servidores", 24, Ink, true), Btn("+ Adicionar", AddServer, true), Btn("Atualizar rede", UpdateNetwork)));
         body.Controls.Add(LabelText("Os endereços publicados são adicionados à lista Multiplayer das instâncias. Para entrar, use a versão, o modpack e a conta aceitos pelo servidor.", 10, Muted, false, WidthForPage - 30));
         if(!String.IsNullOrEmpty(portalMessage))body.Controls.Add(LabelText(portalMessage,10,Muted,false,WidthForPage-30));
-        OfficialCards(body);
+        HomeTransfers(body,WidthForPage);OfficialCards(body);
         if (data.Servers.Count == 0) body.Controls.Add(LabelText("Você ainda não adicionou um servidor pessoal."));
         foreach(var server in data.Servers)body.Controls.Add(DetailedServerCard(null,server));
     }
@@ -445,7 +450,7 @@ internal sealed partial class Dashboard
     private CancellationTokenSource preparation;
     private bool canCancel;
 
-    private async void Play(Instance instance, bool launch = true)
+    private async void Play(Instance instance, bool launch = true, string officialHost = null)
     {
         if(busy||signingIn||launch&&!ReadyToLaunch())return; if (!BeginInstanceOperation(instance,launch)) return;
         var operation = new CancellationTokenSource();
@@ -471,7 +476,7 @@ internal sealed partial class Dashboard
                     Invoke((Action)(() => { SaveActiveSession(selectedAccount); }));
                 }
                 var process = Vanilla.Prepare(root, player, memory, java, progress.Report, id, version, operation.Token, selectedAccount,selectedLoader,selectedLoaderVersion);
-                if (!launch) return 0;
+                if (!launch) return 0; if(officialHost!=null)Vanilla.RnQuickPlay(process,officialHost,version);
                 Invoke((Action)(() => { canCancel = false; UpdateActivityView(); }));
                 operation.Token.ThrowIfCancellationRequested();
                 return RunGame(process, progress, selectedAccount == null ? null : selectedAccount.AccessToken);
@@ -482,7 +487,7 @@ internal sealed partial class Dashboard
         }
         catch (OperationCanceledException) { activity = "Preparação cancelada. Os arquivos verificados serão aproveitados na próxima instalação."; SetLaunchStatus(launchInstance+": preparação cancelada.",Muted); }
         catch (Exception error) { activity = operation.IsCancellationRequested ? "Preparação cancelada." : ErrorText(error); SetLaunchStatus(launchInstance+": "+activity,Unavailable); }
-        finally { busy = canCancel = false; preparation = null; launchInstance=null; operation.Dispose(); if (current == "Downloads") Go(current); else RefreshLaunchStatus(); EndHomeTransfer(false); }
+        finally { busy = canCancel = false; preparation = null; launchInstance=null; operation.Dispose(); if (current == "Downloads") Go(current); else RefreshLaunchStatus(); EndHomeTransfer(true); }
     }
 
     internal static string RedactGameLine(string line,string token)

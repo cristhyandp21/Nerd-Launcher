@@ -6,13 +6,16 @@ internal sealed partial class Dashboard
 {
     private void ShowPrivacyPolicy(IWin32Window owner){
         using(var stream=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("privacy-policy.md"))
-        using(var reader=new System.IO.StreamReader(stream,System.Text.Encoding.UTF8))
-        using(var window=new Form{Text="Política de privacidade · RN Team",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(740,550),MinimizeBox=false,MaximizeBox=false,BackColor=Bg,ForeColor=Ink,ShowInTaskbar=false}){
-            var content=new RichTextBox{Dock=DockStyle.Fill,ReadOnly=true,BackColor=Surface,ForeColor=Ink,BorderStyle=BorderStyle.None,Font=new Font("Segoe UI",11),Text=reader.ReadToEnd(),DetectUrls=false,WordWrap=true};
-            var close=Btn("Fechar",()=>window.Close());close.Dock=DockStyle.Bottom;close.Height=42;window.Controls.Add(content);window.Controls.Add(close);window.ShowDialog(owner);
+        using(var reader=new System.IO.StreamReader(stream,System.Text.Encoding.UTF8)){
+            var fields=Column();using(var dialog=Dialog("Política de privacidade",fields)){
+                dialog.ClientSize=new Size(740,550);
+                fields.Controls.Add(LabelText("RN Team · Documento oficial",11,Blue,true));
+                var content=new RichTextBox{Width=650,Height=350,ReadOnly=true,BackColor=Surface,ForeColor=Ink,BorderStyle=BorderStyle.None,Font=new Font("Segoe UI",11),Text=reader.ReadToEnd(),DetectUrls=false,WordWrap=true};
+                fields.Controls.Add(content);var close=Btn("Fechar",()=>dialog.Close(),true);fields.Controls.Add(close);dialog.CancelButton=close;dialog.AcceptButton=close;dialog.ShowDialog(owner);
+            }
         }
     }
-    private const int RequiredPrivacyRevision=3;
+    private const int RequiredPrivacyRevision=4;
     private static bool AcceptedPrivacy(Preferences prefs){return prefs!=null&&prefs.PrivacyAcknowledged&&prefs.PrivacyRevision==RequiredPrivacyRevision;}
     private bool PrivacyAccepted {get{return AcceptedPrivacy(data);}}
     internal static void TestPrivacyRevision(){
@@ -20,7 +23,7 @@ internal sealed partial class Dashboard
         if(AcceptedPrivacy(prefs))throw new InvalidOperationException("First run accepted without consent.");
         prefs.PrivacyAcknowledged=true;
         if(AcceptedPrivacy(prefs))throw new InvalidOperationException("Old privacy notice accepted.");
-        prefs.PrivacyRevision=RequiredPrivacyRevision;
+        prefs.PrivacyRevision=3;if(AcceptedPrivacy(prefs))throw new InvalidOperationException("Previous privacy revision accepted.");prefs.PrivacyRevision=RequiredPrivacyRevision;
         if(!AcceptedPrivacy(prefs)||prefs.BackgroundNetwork||prefs.AllowAvatarLookup||prefs.AutoUpdateCheck)throw new InvalidOperationException("Consent or optional preferences invalid.");
         prefs.PrivacyAcknowledged=false;
         if(AcceptedPrivacy(prefs))throw new InvalidOperationException("Declined privacy accepted.");
@@ -32,7 +35,7 @@ internal sealed partial class Dashboard
         using(var dialog=Dialog("Privacidade e conexões",fields)){
             dialog.ClientSize=new Size(640,500);
             fields.Controls.Add(LabelText("Aceite obrigatório da política de privacidade",15,Ink,true,520));
-            fields.Controls.Add(LabelText("Ao abrir Início ou Servidores, o launcher consulta o portal oficial e os endereços Minecraft exibidos para atualizar notícias, imagens e status. Enquanto a página está aberta, uma leitura incompleta pode ser repetida. Esses serviços podem registrar seu IP e dados de conexão. Login e downloads solicitados usam os serviços oficiais. Consultas periódicas e avatares continuam opcionais. Ao abrir ou restaurar o launcher, uma consulta de atualização ao GitHub é realizada.",11,Muted,false,520));
+            fields.Controls.Add(LabelText("Ao abrir Início ou Servidores, o launcher consulta o portal oficial e os endereços Minecraft exibidos para atualizar notícias, imagens e status. Enquanto a página está aberta, uma leitura incompleta pode ser repetida. Esses serviços podem registrar seu IP e dados de conexão. Login e downloads solicitados usam os serviços oficiais. A busca CurseForge usa a API da RN Team, que encaminha consultas ao CurseForge. Downloads usam os CDNs autorizados; hashes de arquivos podem ser consultados no Modrinth. Consultas periódicas e avatares continuam opcionais. Ao abrir ou restaurar o launcher, uma consulta de atualização ao GitHub é realizada.",11,Muted,false,520));
             var network=PrivacyCheck("Atualizar periodicamente catálogo, servidores e modpacks",data.BackgroundNetwork);
             var avatars=PrivacyCheck("Consultar meu avatar automaticamente (nick ou UUID)",data.AllowAvatarLookup);
 

@@ -1,12 +1,13 @@
 # Privacy policy / Política de privacidade
 
-**Project:** Nerd Launcher, maintained by RN Team. **Effective:** 2026-12-05 (revision 3, version 0.32.10). Applies to the launcher, not to Minecraft, third-party modpacks or the Rede Nerds website itself. Questions: [contact the repository maintainers](https://github.com/cristhyandp21/Nerd-Launcher/issues) without posting personal data or tokens.
+**Project:** Nerd Launcher, maintained by RN Team. **Effective:** 2026-12-06 (revision 4, version 0.33.0). Applies to the launcher, not to Minecraft, third-party modpacks or the Rede Nerds website itself. Questions: [contact the repository maintainers](https://github.com/cristhyandp21/Nerd-Launcher/issues) without posting personal data or tokens.
 
 ## English
 
 The launcher stores preferences, instance identifiers, chosen nickname, game files, settings, worlds, cached news, server information, avatars/skins and game logs on your Windows computer, principally under `%LOCALAPPDATA%\RN Team\Nerd Launcher`. We have not implemented launcher analytics, advertising trackers or automatic crash-log uploads. Do not publicly share raw logs: they may contain personal or server information.
 
 ### Network services
+- CurseForge (0.33.0): catalog searches, filters and project/file identifiers are sent to the RN Team metadata API at redenerds.com.br, which caches responses and forwards requests to CurseForge. The API may log IP addresses and aggregate request/cache/error counters. Download and image requests go to approved CurseForge CDNs; SHA-1 identifiers may be queried at Modrinth for exact alternate files. Official pack archives and authorized file metadata may be requested from redenerds.com.br. No CurseForge API key is stored on the client.
 - Microsoft, Xbox and Minecraft services: when you choose Microsoft sign-in, the official browser OAuth flow exchanges authorization codes/tokens, obtains a Minecraft profile and refreshes the session when required. The launcher does not request your Microsoft password directly. It stores the account name, UUID, access/refresh tokens and expiry locally using Windows DPAPI (current user). The game receives the appropriate account token when launched; other processes running as your Windows user may have access to local data.
 - Mojang/Minecraft endpoints and Microsoft's runtime distribution: game metadata, libraries, resources and Java runtime downloads needed for installation; optional public avatar lookup sends the chosen nickname (offline profile) or account UUID to the relevant profile service. Skin management accesses the Minecraft profile and sends the selected skin image when you explicitly upload one.
 - Mod loader providers (development 0.29.0): selected Minecraft/loader versions, requests for official metadata, Maven files and Forge/NeoForge installer downloads are sent to Fabric, Quilt, Forge and NeoForge services. The official Forge/NeoForge installer runs locally and can make its own dependency requests. See LOADERS.md. No personal Minecraft instances are imported.
@@ -24,6 +25,8 @@ Local data is kept until removed by the user. In the 0.32.0 development build, a
 We cannot promise that external services never log IP addresses or process data. See their privacy information: [Microsoft](https://privacy.microsoft.com/privacystatement), [Minecraft](https://www.minecraft.net/), [Modrinth](https://modrinth.com/legal/privacy), [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement), [Rede Nerds](https://redenerds.com.br/). A separate public privacy-policy URL for the Rede Nerds portal has not been verified.
 
 ## Português
+
+Na revisão 4 (0.33.0), a busca CurseForge envia termos, filtros e identificadores de projetos/arquivos à API da RN Team (redenerds.com.br), que mantém cache e encaminha consultas ao CurseForge. A API pode registrar IP e contadores agregados de requisições, cache e erros. Downloads e imagens usam CDNs autorizados do CurseForge; hashes SHA-1 podem ser consultados no Modrinth para localizar arquivos idênticos. Pacotes oficiais e metadados de autorização podem ser solicitados ao portal RN Team. A chave da API não fica no launcher. O novo aceite é obrigatório; as preferências opcionais permanecem configuráveis.
 
 O Nerd Launcher armazena dados de perfil, instâncias, arquivos do jogo, mundos, caches, skins e logs localmente, principalmente em `%LOCALAPPDATA%\RN Team\Nerd Launcher`. Não há telemetria, anúncios ou envio automático de logs implementados no código do launcher.
 

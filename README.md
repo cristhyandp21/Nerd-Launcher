@@ -6,7 +6,7 @@ Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team 
 
 ## Current status
 
-The latest published signed-update release is **0.32.9**. The **0.32.10** test candidate adds mandatory release checks at opening/restoring after acceptance of privacy revision 3 and an in-app update notice for authenticated packages. Independent security review and Authenticode remain pending. See [security notes](SECURITY_0.32.10.md) and [release signing](RELEASE_SIGNING.md). The historical 0.28.0 release predates publication of the source; its tag is not a verified build provenance reference.
+The 0.33.0 signed release adds CurseForge, one-click official packs, shared installation progress and redesigned dialogs. Independent security review and Authenticode remain pending. See [security notes](SECURITY_0.33.0.md) and [release signing](RELEASE_SIGNING.md).
 
 Implemented:
 - Minecraft Vanilla installation, Java runtime selection and isolated game instances.
@@ -16,7 +16,7 @@ Implemented:
 - Rede Nerds server directory, live status and news, with optional automatic network refreshes in the development build.
 - Account avatar and skin management, Windows notification-area menu and GitHub Releases update checks and independently signed updates (see [release signing](RELEASE_SIGNING.md)).
 
-Initial loader preparation is implemented for Fabric, Quilt, Forge (Minecraft 1.20.1) and NeoForge (Minecraft 1.21.1). Real loader library and processor tests passed; in-game launch has not been verified end-to-end. See [loader support](LOADERS.md). Automatic server modpack launch, CurseForge API integration and differential modpack updates are not implemented. The launcher does not distribute Minecraft game binaries or modpacks in its own ZIP.
+Initial loader preparation is implemented for Fabric, Quilt, Forge (Minecraft 1.20.1) and NeoForge (Minecraft 1.21.1). Real loader library and processor tests passed; in-game launch has not been verified end-to-end. See [loader support](LOADERS.md). CurseForge catalog and dependency-aware installation are implemented. Official RN packs use pinned archive hashes. Differential pack migration and compact backups currently apply to supported Modrinth packs. The release embeds two specifically authorized third-party mod files for the official Potato Master 2 pack; no Minecraft game binaries are bundled. See THIRD_PARTY.md.
 
 ## Download and install
 

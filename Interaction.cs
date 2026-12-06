@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -98,7 +98,7 @@ internal sealed partial class Dashboard
     private sealed class AccentButton : Button
     {
         internal Image Cover; internal Image Avatar; internal bool ContainCover;
-        internal string Caption, Glyph; internal int HistoryArrow;
+        internal Color? PopupActionAccent; internal string Caption, Glyph; internal int HistoryArrow;
         private readonly Timer animation = new Timer { Interval = 16 };
         private readonly Stopwatch watch = new Stopwatch();
         private bool over, down;
@@ -174,8 +174,8 @@ internal sealed partial class Dashboard
             using (var shape = Rounded(box, Cover == null ? 10 : 14))
             {
                 Color baseColor = Glyph == null ? Surface : Nav;
-                Color left = BackColor == Purple ? Color.FromArgb(49, 112, 224) : baseColor;
-                Color right = BackColor == Purple ? Purple : baseColor;
+                Color left = PopupActionAccent.HasValue ? PopupActionAccent.Value : BackColor == Purple ? Color.FromArgb(49, 112, 224) : baseColor;
+                Color right = PopupActionAccent.HasValue ? Color.FromArgb(143,48,76) : BackColor == Purple ? Purple : baseColor;
                 using (var fill = new LinearGradientBrush(box, Mix(left, Color.FromArgb(62, 138, 205), (down ? .65f : amount * .48f)),
                     Mix(right, Color.FromArgb(106, 87, 194), (down ? .65f : amount * .48f)), 8f))
                     g.FillPath(fill, shape);

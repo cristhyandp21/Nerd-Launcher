@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -61,7 +61,7 @@ internal sealed partial class Dashboard
                 if (match.Success) kind = "Java";
                 else {
                     match = Regex.Match(status, @"^(?:Recursos verificados: |Verificando recursos do jogo \()(\d+)/(\d+)(?:\))?\.?$");
-                    if (match.Success) kind = "Recursos do jogo";
+                    if (match.Success) kind = "Recursos do jogo"; else { match=Regex.Match(status,@"^(?:Instalando pacote: |Instalando dependencias: |Verificando fontes: )(\d+)/(\d+)(?:\s.*)?$");if(match.Success)kind=status.StartsWith("Verificando fontes:")?"Verificando fontes":"Arquivos do modpack"; }
                 }
                 long done, total;
                 if (kind.Length != 0 && long.TryParse(match.Groups[1].Value,out done) && long.TryParse(match.Groups[2].Value,out total) && total > 0)

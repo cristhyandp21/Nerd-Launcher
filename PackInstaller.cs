@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -115,6 +115,7 @@ internal static partial class Vanilla
         }
         throw new IOException("Não foi possível verificar o arquivo "+f.Path,last);
     }
+    private static bool PackPrivateOverride(string relative){string normalized=(relative??"").Replace((char)92,(char)47).TrimEnd((char)47);return normalized.Equals("config/redenerds-deviceguard/client",StringComparison.OrdinalIgnoreCase)||normalized.StartsWith("config/redenerds-deviceguard/client/",StringComparison.OrdinalIgnoreCase)||normalized.EndsWith("/installation-private.pk8",StringComparison.OrdinalIgnoreCase)||normalized.EndsWith("/installation-public.der",StringComparison.OrdinalIgnoreCase);}
     private static void ExtractPackOverrides(ZipArchive zip,string stage,CancellationToken token)
     {
         long total=0;int count=0;
@@ -123,7 +124,7 @@ internal static partial class Vanilla
             foreach(var entry in zip.Entries.Where(e=>e.FullName.StartsWith(prefix,StringComparison.Ordinal))){
                 token.ThrowIfCancellationRequested();
                 string relative=entry.FullName.Substring(prefix.Length);
-                if(relative.Length==0)continue;
+                if(relative.Length==0)continue; if(PackPrivateOverride(relative))continue;
                 // ZIP directory entries have no file data; validate their names as well.
                 string path=PackPath(stage,relative.TrimEnd('/'));
                 if(relative.EndsWith("/")){if(entry.Length!=0)throw new InvalidDataException("Diretório ZIP inválido.");continue;}

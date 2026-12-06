@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -161,7 +161,7 @@ internal static class SignedUpdateInstaller
         if(!UpdateSignature.InstallationEnabled)return 2;
         try{return ApplyCore(args);}
         catch(Exception ex){
-            System.Windows.Forms.MessageBox.Show("Atualização não concluída. "+ex.Message+"\nAbra o launcher manualmente após verificar o arquivo.","Nerd Launcher");
+            Dashboard.StandaloneNotice("Atualização não concluída",ex.Message+"\nAbra o launcher manualmente após verificar o arquivo.",true);
             return 1;
         }
     }

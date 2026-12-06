@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -13,11 +13,11 @@ internal static class PackIcons
     internal static byte[] Load(string root, Pack pack)
     {
         Uri uri;
-        if (!Uri.TryCreate(pack.IconUrl, UriKind.Absolute, out uri) || uri.Scheme != "https" || uri.Host != "cdn.modrinth.com" ||
-            !uri.IsDefaultPort || uri.UserInfo.Length != 0 || !uri.AbsolutePath.StartsWith("/data/" + pack.Id + "/", StringComparison.Ordinal)) return null;
+        if (!Uri.TryCreate(pack.IconUrl, UriKind.Absolute, out uri) || uri.Scheme != "https" ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Query.Length!=0 || uri.Fragment.Length!=0) return null; bool cf=pack.Provider=="curseforge"; if(cf ? uri.Host!="media.forgecdn.net"||!uri.AbsolutePath.StartsWith("/avatars/",StringComparison.Ordinal) : uri.Host!="cdn.modrinth.com"||!uri.AbsolutePath.StartsWith("/data/"+pack.Id+"/",StringComparison.Ordinal))return null;
         string key;
         using (var sha = SHA256.Create()) key = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(uri.AbsoluteUri))).Replace("-", "");
-        var dir = Path.Combine(root, "catalog", "modrinth-icons");
+        var dir = Path.Combine(root, "catalog", cf?"curseforge-icons":"modrinth-icons");
         var path = Path.Combine(dir, key + ".png");
         try {
             if (File.Exists(path) && new FileInfo(path).Length <= 512 * 1024) {
@@ -28,13 +28,13 @@ internal static class PackIcons
             }
         } catch (Exception) { }
         try {
-            byte[] raw = Vanilla.Fetch(uri.AbsoluteUri, new[] { "cdn.modrinth.com" }, 4 * 1024 * 1024);
+            byte[] raw = Vanilla.Fetch(uri.AbsoluteUri, new[] { uri.Host }, 4 * 1024 * 1024);
             byte[] png;
             try { png = ConvertIcon(raw); }
             catch (Exception) {
                 // Some Windows installations lack the WebP codec. Try the original PNG when available.
-                if (!uri.AbsolutePath.EndsWith("_96.webp", StringComparison.OrdinalIgnoreCase)) return null;
-                png = ConvertIcon(Vanilla.Fetch(uri.AbsoluteUri.Replace("_96.webp", ".png"), new[] { "cdn.modrinth.com" }, 4 * 1024 * 1024));
+                if (cf || !uri.AbsolutePath.EndsWith("_96.webp", StringComparison.OrdinalIgnoreCase)) return null;
+                png = ConvertIcon(Vanilla.Fetch(uri.AbsoluteUri.Replace("_96.webp", ".png"), new[] { uri.Host }, 4 * 1024 * 1024));
             }
             try {
                 Directory.CreateDirectory(dir);

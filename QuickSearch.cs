@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -54,10 +54,10 @@ internal sealed partial class Dashboard
         quickSearching=true;quickPending=false;
         int version=searchRevision;string term=quickTerm;
         try{
-            DateTime? cached=null;
-            var matches=await Task.Run(()=>Pack.Search(term,"",root,out cached,60));
+
+            var matches=await Task.Run(()=>CurseForgeCatalog.Search(term,4471,null,null));
             if(!IsDisposed&&searchResults.Visible&&version==searchRevision){
-                ShowResults(matches,matches.Length==0?"Nenhum modpack encontrado.":cached.HasValue?"Resultados salvos · Modrinth":"Resultados do Modrinth");
+                ShowResults(matches,matches.Length==0?"Nenhum modpack encontrado.":"Resultados do CurseForge");
                 LoadVisibleIcons();
             }
         }catch(Exception ex){
@@ -102,7 +102,7 @@ internal sealed partial class Dashboard
     private void OpenQuickPack(Pack pack)
     {
         CloseQuickSearch();
-        if(!testing&&pack!=null)ChoosePackRelease(pack);
+        if(!testing&&pack!=null){if(pack.Provider=="curseforge")ChooseCurseForgePack(pack);else ChoosePackRelease(pack);}
     }
     private bool QuickSearchKey(Keys key)
     {
@@ -252,7 +252,7 @@ internal sealed partial class Dashboard
                     using(var brush=new SolidBrush(Border))using(var path=Rounded(Track,3))g.FillPath(brush,path);
                     using(var brush=new LinearGradientBrush(Thumb,Blue,Purple,90f))using(var path=Rounded(Thumb,3))g.FillPath(brush,path);
                 }
-                string footer=items.Length==0?"Modrinth · pesquisa de modpacks":(offset+1)+"–"+Math.Min(items.Length,offset+visibleRows)+" de "+items.Length+" resultados";
+                string footer=items.Length==0?"CurseForge · pesquisa de modpacks":(offset+1)+"–"+Math.Min(items.Length,offset+visibleRows)+" de "+items.Length+" resultados";
                 TextRenderer.DrawText(g,footer,normal,new Rectangle(12,Height-Footer,Width-24,Footer),Muted,flags);
             }
         }
@@ -262,7 +262,7 @@ internal sealed partial class Dashboard
     {
         Go("Início");var page=viewport.Controls[0];int scroll=viewport.Position;
         var mock=Enumerable.Range(1,12).Select(i=>new Pack{Id=i.ToString("D8"),Title="Better MC "+i,Author="Equipe de teste",Downloads=i*100}).ToArray();
-        ShowResults(mock,"Resultados do Modrinth");
+        ShowResults(mock,"Resultados do CurseForge");
         if(searchResults.VisibleRows!=5||searchResults.Offset!=0||current!="Início"||viewport.Controls[0]!=page)throw new InvalidOperationException("Lista de pesquisa inválida.");
         using(var preview=new Bitmap(searchResults.Width,searchResults.Height)){
             searchResults.DrawToBitmap(preview,searchResults.ClientRectangle);

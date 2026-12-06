@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -13,33 +13,33 @@ internal sealed partial class Dashboard
     private NerdProgress homeTransferBar;
     private Button homeTransferCancel, homeTransferDismiss; private bool homeTransferFinished; private string homeTransferFinalText;
     private bool homeTransferRequested;
-    private string homeTransferTitle;
+    private string homeTransferTitle; private Label homeTransferHeading; private readonly List<Tuple<Button,string,string,bool>> transferButtons=new List<Tuple<Button,string,string,bool>>();
 
     private void HomeTransfers(FlowLayoutPanel parent,int width)
     {
         homeTransfer=Card(Math.Min(width-8,760));
-        homeTransfer.Controls.Add(LabelText("Carregando",15,Ink,true));
+        homeTransferHeading=LabelText("Instalação e execução",15,Ink,true);homeTransfer.Controls.Add(homeTransferHeading);
         homeTransferText=LabelText("",10,Ink,false,homeTransfer.Width-40);
         homeTransfer.Controls.Add(homeTransferText);
         homeTransferBar=new NerdProgress(homeTransfer.Width-40);
         homeTransfer.Controls.Add(homeTransferBar);
-        homeTransferCancel=Btn("Cancelar preparação",()=>{
+        homeTransferCancel=Btn("Cancelar instalação",()=>{
             if(preparation==null||!canCancel)return;
             preparation.Cancel();canCancel=false;activity="Cancelando a preparação…";
             UpdateActivityView();
         });
-        homeTransfer.Controls.Add(homeTransferCancel);
-        homeTransferDismiss=Btn("Fechar",()=>EndHomeTransfer(false)); homeTransfer.Controls.Add(homeTransferDismiss); parent.Controls.Add(homeTransfer);
+
+        homeTransferDismiss=Btn("Fechar",()=>EndHomeTransfer(false)); homeTransfer.Controls.Add(Row(homeTransferCancel,Btn("Ver downloads",()=>Go("Downloads")),homeTransferDismiss)); parent.Controls.Add(homeTransfer);
         RefreshHomeTransfer();
     }
     private void RefreshHomeTransfer()
     {
-        if(current!="Início"||homeTransfer==null||homeTransfer.IsDisposed)return;
+        RefreshTransferButtons(); if(homeTransfer==null||homeTransfer.IsDisposed)return;
         bool show=homeTransferRequested&&(busy||!string.IsNullOrEmpty(homeTransferTitle));
         bool running=!homeTransferFinished && activity=="Minecraft em execução."; bool active=busy&&!homeTransferFinished;
         if(show){
             homeTransferText.Text=(string.IsNullOrEmpty(homeTransferTitle)?"":homeTransferTitle+" · ")+(homeTransferFinished?homeTransferFinalText:activity);
-            homeTransferText.ForeColor=running?OnlineGreen:Ink;
+            homeTransferHeading.Text=running?"Minecraft em execução":homeTransferFinished?"Última operação":"Instalação e preparação";homeTransferText.ForeColor=running?OnlineGreen:homeTransferFinished&&activity.StartsWith("Minecraft encerrado")?OnlineGreen:Ink;
             homeTransferBar.Visible=active&&!running;
             if(active&&!running)homeTransferBar.SetStatus(activity);
             homeTransferCancel.Visible=active&&canCancel&&preparation!=null; homeTransferDismiss.Visible=homeTransferFinished;
@@ -50,14 +50,39 @@ internal sealed partial class Dashboard
     }
     private void BeginHomeTransfer(string title)
     {
-        homeTransferFinished=false; homeTransferFinalText=null; homeTransferRequested=current=="Início";
-        homeTransferTitle=homeTransferRequested?title:null;
-        RefreshHomeTransfer();
+        homeTransferFinished=false; homeTransferFinalText=null; homeTransferRequested=true;
+        homeTransferTitle=title;
+        RefreshHomeTransfer(); RevealTransfer();
     }
+    private void RevealTransfer(){if(homeTransfer!=null&&!homeTransfer.IsDisposed&&homeTransfer.Visible)viewport.ScrollControlIntoView(homeTransfer);}
+    private Button TrackTransferButton(Button button,string title){transferButtons.Add(Tuple.Create(button,title,button.Text,button.Enabled));RefreshTransferButtons();return button;}
+    private void RefreshTransferButtons(){transferButtons.RemoveAll(x=>x.Item1.IsDisposed);foreach(var x in transferButtons){bool active=busy&&homeTransferRequested&&string.Equals(homeTransferTitle,x.Item2,StringComparison.OrdinalIgnoreCase);string label=active?(activity=="Minecraft em execução."?"Em execução":"Em andamento..."):x.Item3;if(x.Item1.Text!=label)x.Item1.Text=label;bool enabled=x.Item4&&!busy;if(x.Item1.Enabled!=enabled)x.Item1.Enabled=enabled;}}
     private void EndHomeTransfer(bool keepMessage)
     {
         homeTransferFinished=keepMessage&&homeTransferRequested; homeTransferFinalText=homeTransferFinished?activity:null; if(!keepMessage){homeTransferRequested=false;homeTransferTitle=null;}
         RefreshHomeTransfer();
+    }
+
+    internal void TestTransferPages(){
+        var previous=portal;var previousPacks=packs;var previousActivity=activity;
+        var op=new System.Threading.CancellationTokenSource();
+        try{
+            portal=PortalCatalog.Included();Go("Servidores");Application.DoEvents();
+            var title=portal.Servers[0].Name;var page=viewport.Controls[0];
+            busy=canCancel=true;preparation=op;activity="Verificando fontes: 10/20";BeginHomeTransfer(title);UpdateActivityView();
+            if(current!="Servidores"||page!=viewport.Controls[0]||!homeTransfer.Visible||!homeTransferBar.HasPercentage||Math.Abs(homeTransferBar.Fraction-.5f)>.001f||!homeTransferCancel.Visible)throw new InvalidOperationException("Server transfer view failed.");
+            if(!transferButtons.Any(x=>x.Item2==title&&!x.Item1.Enabled&&x.Item1.Text=="Em andamento..."))throw new InvalidOperationException("Server action feedback failed.");
+            activity="Instalando pacote: 42/100 · example.jar";UpdateActivityView();
+            if(Math.Abs(homeTransferBar.Fraction-.42f)>.001f)throw new InvalidOperationException("File progress failed.");
+            RevealTransfer();Application.DoEvents();using(var bmp=new Bitmap(Width,Height)){DrawToBitmap(bmp,new Rectangle(0,0,Width,Height));bmp.Save("nerd-server-transfer-preview.png",System.Drawing.Imaging.ImageFormat.Png);}
+            packs=new[]{new Pack{Id="12345678",Provider="curseforge",Title=title,Description="Teste de progresso",Author="RN"}};
+            Go("Explorar");Application.DoEvents();if(!homeTransfer.Visible||Math.Abs(homeTransferBar.Fraction-.42f)>.001f)throw new InvalidOperationException("Explore transfer state lost.");
+            Go("Downloads");Application.DoEvents();if(activityProgress==null||Math.Abs(activityProgress.Fraction-.42f)>.001f)throw new InvalidOperationException("Downloads state lost.");
+            Go("Servidores");Application.DoEvents();homeTransferCancel.PerformClick();if(!op.IsCancellationRequested||canCancel)throw new InvalidOperationException("Cancel action failed.");
+            activity="Minecraft em execução.";UpdateActivityView();if(!homeTransfer.Visible||homeTransferBar.Visible||!homeTransferText.Text.Contains(activity))throw new InvalidOperationException("Running status failed.");
+            busy=false;activity="Minecraft encerrado.";EndHomeTransfer(true);if(!homeTransfer.Visible||!homeTransferDismiss.Visible||homeTransferBar.Visible)throw new InvalidOperationException("Completion state failed.");
+            homeTransferDismiss.PerformClick();if(homeTransfer.Visible)throw new InvalidOperationException("Dismiss failed.");
+        }finally{busy=canCancel=false;preparation=null;op.Dispose();EndHomeTransfer(false);portal=previous;packs=previousPacks;activity=previousActivity;Go("Início");}
     }
 
     private sealed class HomeServerCard : Panel
@@ -82,10 +107,10 @@ internal sealed partial class Dashboard
             ver.Location=new Point(14,80);Controls.Add(ver);
             var addr=NewsLine(Endpoint,width-28,Muted,false);
             addr.Location=new Point(14,104);Controls.Add(addr);
-            var available=NewsLine(PortalCatalog.ValidPack(record.Pack)?"Instalação automática indisponível":"Download não publicado",width-28,Waiting,false);
+            var supported=Vanilla.RnPackFor(record)!=null;var installed=supported&&owner.RnInstalled(record)!=null;var available=NewsLine(installed?"Modpack instalado":supported?"Instalação oficial disponível":"Download não publicado",width-28,installed?OnlineGreen:Waiting,false);
             available.Location=new Point(14,130);Controls.Add(available);
-            PlayButton=Btn("Jogar",null);PlayButton.Enabled=false;
-            PlayButton.AccessibleName="Jogar "+record.Name+" (indisponível)";
+            PlayButton=Btn(installed?"Jogar":"Instalar e jogar",()=>owner.PlayOfficialServer(record),supported);PlayButton.Enabled=supported;owner.TrackTransferButton(PlayButton,record.Name);
+            PlayButton.AccessibleName=PlayButton.Text+" "+record.Name;
             int buttonWidth=(width-36)/2;
             PlayButton.Bounds=new Rectangle(14,166,buttonWidth,38);Controls.Add(PlayButton);
             CopyButton=Btn("Copiar IP",null);
@@ -135,7 +160,7 @@ internal sealed partial class Dashboard
             Go("Início");Application.DoEvents();PerformLayout();
             var cards=Descendants(viewport).OfType<HomeServerCard>().ToArray();
             if(cards.Length!=2||cards[0].Game!="1.20.1"||cards[1].Game!="1.21.1"||
-                cards.Any(c=>c.PlayButton.Enabled||!c.CopyButton.Enabled)||cards[1].Endpoint!="xomaps.redenerds.com.br")
+                cards.Any(c=>!c.PlayButton.Enabled||!c.CopyButton.Enabled)||cards[1].Endpoint!="xomaps.redenerds.com.br")
                 throw new InvalidOperationException("Servidores ativos ou disponibilidade inválidos.");
             var page=viewport.Controls[0];
             busy=true;activity="Baixando modpack teste · 42%";BeginHomeTransfer("Servidor de teste");UpdateActivityView();

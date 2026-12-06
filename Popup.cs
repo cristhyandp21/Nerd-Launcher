@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,21 +14,18 @@ internal sealed partial class Dashboard
     private DialogResult PopupMessage(IWin32Window owner, string message, string title = "Nerd Launcher",
         MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.None)
     {
-        var fields = Column();
-        using (var dialog = Dialog(title,fields)) {
-            dialog.ClientSize = new Size(540,260);
-            string kind = icon == MessageBoxIcon.Question ? "CONFIRMAÇÃO" : "INFORMAÇÃO";
-            fields.Controls.Add(LabelText(kind,10,Blue,true));
-            fields.Controls.Add(LabelText(message,12,Ink,false,460));
-            if (buttons == MessageBoxButtons.YesNo) {
-                var no = Btn("Cancelar",()=>dialog.DialogResult=DialogResult.No);
-                var yes = Btn("Confirmar",()=>dialog.DialogResult=DialogResult.Yes,true);
-                fields.Controls.Add(Row(yes,no)); dialog.CancelButton=no; dialog.AcceptButton=no;
-            } else {
-                var ok=Btn("Entendi",()=>dialog.DialogResult=DialogResult.OK,true);
-                fields.Controls.Add(ok); dialog.AcceptButton=ok; dialog.CancelButton=ok;
-            }
-            return dialog.ShowDialog(owner);
+        var fields=Column();
+        var tone=icon==MessageBoxIcon.Error?PopupTone.Error:icon==MessageBoxIcon.Warning?PopupTone.Warning:buttons==MessageBoxButtons.YesNo?ToneFor(title)==PopupTone.Warning?PopupTone.Warning:PopupTone.Confirm:ToneFor(title)==PopupTone.Error?PopupTone.Error:PopupTone.Info;
+        using(var dialog=Dialog(title,fields)){
+            dialog.Tone=tone;dialog.ClientSize=new Size(540,260);
+            var messageCard=Card(486);messageCard.BackColor=Surface;messageCard.Padding=new Padding(4,10,4,8);messageCard.Controls.Add(LabelText(message,12,Ink,false,460));fields.Controls.Add(messageCard);
+            var actions=Row();actions.FlowDirection=FlowDirection.RightToLeft;actions.MinimumSize=new Size(480,0);actions.MaximumSize=new Size(480,0);actions.Margin=new Padding(0,12,0,0);actions.BackColor=Surface;
+            if(buttons==MessageBoxButtons.YesNo){
+                var no=Btn("Cancelar",()=>dialog.DialogResult=DialogResult.No);
+                var yes=Btn("Confirmar",()=>dialog.DialogResult=DialogResult.Yes,true);if(tone==PopupTone.Warning||tone==PopupTone.Error)((AccentButton)yes).PopupActionAccent=Color.FromArgb(176,68,91);
+                actions.Controls.Add(yes);actions.Controls.Add(no);dialog.CancelButton=no;dialog.AcceptButton=no;
+            }else{var ok=Btn("Entendi",()=>dialog.DialogResult=DialogResult.OK,true);actions.Controls.Add(ok);dialog.AcceptButton=ok;dialog.CancelButton=ok;}
+            fields.Controls.Add(actions);return dialog.ShowDialog(owner);
         }
     }
 
@@ -45,6 +42,7 @@ internal sealed partial class Dashboard
                 try {
                     if(popups.Count!=1 || Controls.Count!=controls+1 || !popups.Peek().Visible)
                         throw new InvalidOperationException("Popup interno não foi exibido.");
+                    if(Descendants(Controls[0]).OfType<PopupHeader>().Count()!=1||Descendants(Controls[0]).OfType<PopupInputFrame>().Count()<2)throw new InvalidOperationException("Popup theme or inputs missing.");
                     if (Controls.Cast<Control>().Count(c=>c.Enabled)!=1)
                         throw new InvalidOperationException("Foco modal não isolado.");
                     using (var image=new Bitmap(ClientSize.Width,ClientSize.Height)) {
@@ -79,10 +77,10 @@ internal sealed partial class Dashboard
         private ViewportWheel wheel;
         private bool closed, disposed, shown, notified;
         private DialogResult result;
-        private Size requested = new Size(640,440);
+        private Size requested = new Size(640,440); internal PopupTone Tone;
         internal Button AcceptButton, CancelButton;
         internal event EventHandler Shown, FormClosed;
-        internal Popup(Dashboard host,string title,FlowLayoutPanel fields) { this.host=host; this.title=title; this.fields=fields; }
+        internal Popup(Dashboard host,string title,FlowLayoutPanel fields) { this.host=host; this.title=title; this.fields=fields; Tone=ToneFor(title); }
         public IntPtr Handle { get { return host.Handle; } }
         internal Size ClientSize { get { return requested; } set { requested=value; } }
         internal bool IsDisposed { get { return disposed || closed || host.IsDisposed; } }
@@ -98,7 +96,7 @@ internal sealed partial class Dashboard
             }
             if (keys==Keys.Enter && AcceptButton!=null && AcceptButton.Enabled) {
                 if (Descendants(fields).OfType<StyledComboBox>().Any(c=>c.DroppedDown)) return false;
-                var focused=Descendants(fields).FirstOrDefault(c=>c.Focused);
+                var focused=Descendants(card).FirstOrDefault(c=>c.Focused);
                 if (focused is ButtonBase) return false;
                 AcceptButton.PerformClick(); return true;
             }
@@ -118,33 +116,41 @@ internal sealed partial class Dashboard
                 } catch { if(backdrop!=null)backdrop.Dispose(); backdrop=null; }
             }
             overlay=new Overlay(backdrop) { Bounds=host.ClientRectangle, Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right, TabStop=false };
-            card=new PopupCard { BackColor=Surface };
-            var caption=LabelText(title,24,Ink,true);
-            caption.AutoSize=false; caption.Height=44; caption.Location=new Point(24,16);
-            caption.TextAlign=ContentAlignment.MiddleLeft; caption.AutoEllipsis=true;
-            var close=Btn("×",Close); close.Size=new Size(38,38); close.AccessibleName="Fechar popup";
-            card.Controls.Add(caption); card.Controls.Add(close);
-            fields.Padding=new Padding(24,8,24,12);
-            fields.BackColor=Surface; fields.AutoScroll=false;
+            card=new PopupCard(Tone) { BackColor=Surface };
+            var caption=new PopupHeader(title,Tone){Location=new Point(1,1),Height=88};
+            var close=Btn("×",Close);close.Size=new Size(36,36);close.AccessibleName="Fechar popup";
+            caption.Controls.Add(close);card.Controls.Add(caption);
+            fields.Padding=new Padding(24,12,24,16);fields.BackColor=Surface;fields.AutoScroll=false;StylePopupFields(fields);
+            FlowLayoutPanel footer=null;
+            var last=fields.Controls.Count>0?fields.Controls[fields.Controls.Count-1]:null;
+            var actionRow=last as FlowLayoutPanel;
+            if(actionRow!=null&&actionRow.Controls.Count>0&&actionRow.Controls.Cast<Control>().All(c=>c is Button)&&(AcceptButton!=null||CancelButton!=null)){
+                fields.Controls.Remove(actionRow);footer=actionRow;
+            }else if(last is Button&&(last==AcceptButton||last==CancelButton)){
+                fields.Controls.Remove(last);footer=Row(last);
+            }
+            if(footer!=null){footer.BackColor=Surface;footer.Margin=Padding.Empty;footer.Padding=new Padding(0,8,0,0);footer.WrapContents=true;footer.MinimumSize=Size.Empty;card.Controls.Add(footer);}
             content=new BufferedViewport { BackColor=Surface };
             content.Rail.BackColor=Surface;
             card.Controls.Add(content); card.Controls.Add(content.Rail);
             content.Controls.Add(fields);
             overlay.Controls.Add(card);
             Action layout=()=>{
-                int w=Math.Min(Math.Max(600,requested.Width+40),Math.Max(240,overlay.ClientSize.Width-48));
+                int w=Math.Min(Math.Max(520,requested.Width+40),Math.Max(240,overlay.ClientSize.Width-48));
                 int inner=Math.Max(1,w-30);
                 fields.MaximumSize=new Size(inner,0); fields.MinimumSize=new Size(inner,0);
-                fields.Width=inner; fields.PerformLayout();
+                fields.Width=inner; FitPopupFields(fields,inner); fields.PerformLayout();
                 int desired=Math.Max(160,fields.GetPreferredSize(new Size(inner,0)).Height);
-                int h=Math.Min(desired+98,Math.Max(160,overlay.ClientSize.Height-48));
+                                int footerHeight=0;
+                if(footer!=null){int fw=Math.Max(100,w-48);footer.MinimumSize=new Size(fw,0);footer.MaximumSize=new Size(fw,0);footer.Width=fw;footer.PerformLayout();footerHeight=footer.GetPreferredSize(new Size(fw,0)).Height+14;}
+                int h=Math.Min(desired+112+footerHeight,Math.Max(160,overlay.ClientSize.Height-48));
                 card.Size=new Size(w,h);
                 card.Location=new Point((overlay.ClientSize.Width-w)/2,(overlay.ClientSize.Height-h)/2);
-                caption.Width=Math.Max(1,w-100);
-                close.Location=new Point(w-56,19);
-                content.Bounds=new Rectangle(8,76,inner,Math.Max(1,h-98));
+                caption.Width=Math.Max(1,w-2);
+                close.Location=new Point(w-58,26);
+                content.Bounds=new Rectangle(8,92,inner,Math.Max(1,h-112-footerHeight));if(footer!=null){footer.Location=new Point(24,h-footerHeight);footer.BringToFront();}
                 content.Rail.Dock=DockStyle.None;
-                content.Rail.Bounds=new Rectangle(inner+8,76,14,Math.Max(1,h-98));
+                content.Rail.Bounds=new Rectangle(inner+8,92,14,Math.Max(1,h-112-footerHeight));
                 content.RefreshMetrics(); ClipRounded(card,18);
             };
             overlay.SizeChanged+=(s,e)=>layout();
@@ -152,7 +158,7 @@ internal sealed partial class Dashboard
                 foreach(var c in disabled)c.Enabled=false;
                 host.popups.Push(this);
                 host.Controls.Add(overlay); overlay.Bounds=host.ClientRectangle; overlay.BringToFront();
-                layout(); content.AttachPage(fields,false); layout();
+                layout(); content.AttachPage(fields,!host.testing&&MotionEnabled,true); layout();content.BeginEntrance();
                 wheel=new ViewportWheel(content); Application.AddMessageFilter(wheel);
                 shown=true;
                 if(!host.Visible)host.Show();
@@ -196,7 +202,7 @@ internal sealed partial class Dashboard
             e.Graphics.Clear(Bg);
             if(backdrop!=null) {
                 e.Graphics.DrawImage(backdrop,ClientRectangle,new Rectangle(8,31,Math.Max(1,backdrop.Width-16),Math.Max(1,backdrop.Height-39)),GraphicsUnit.Pixel);
-                using(var brush=new SolidBrush(Color.FromArgb(185,6,9,17)))e.Graphics.FillRectangle(brush,ClientRectangle);
+                using(var brush=new SolidBrush(Color.FromArgb(195,6,9,17)))e.Graphics.FillRectangle(brush,ClientRectangle);
             }
         }
         protected override void Dispose(bool disposing) { if(disposing && backdrop!=null)backdrop.Dispose(); base.Dispose(disposing); }
@@ -204,15 +210,11 @@ internal sealed partial class Dashboard
 
     private sealed class PopupCard : Panel
     {
-        internal PopupCard() { SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint,true); }
-        protected override void OnPaint(PaintEventArgs e) {
-            base.OnPaint(e);
-            if(Width<8 || Height<8)return;
-            e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var path=Rounded(new Rectangle(1,1,Width-3,Height-3),18))
-            using(var pen=new Pen(Border))e.Graphics.DrawPath(pen,path);
-            using(var gradient=new LinearGradientBrush(new Rectangle(24,66,Math.Max(1,Width-48),2),Blue,Purple,0f))
-                e.Graphics.FillRectangle(gradient,24,66,Math.Max(1,Width-48),2);
+        private readonly PopupTone tone;
+        internal PopupCard(PopupTone style) {tone=style;SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);}
+        protected override void OnPaint(PaintEventArgs e){
+            base.OnPaint(e);if(Width<8||Height<8)return;e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+            using(var path=Rounded(new Rectangle(1,1,Width-3,Height-3),18))using(var pen=new Pen(Color.FromArgb(120,PopupAccent(tone))))e.Graphics.DrawPath(pen,path);
         }
     }
 }

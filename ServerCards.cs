@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -126,7 +126,7 @@ internal sealed partial class Dashboard
         }
         if(official){
             actions.Controls.Add(Btn("Site do servidor ↗",()=>OpenUrl(record.Page)));
-            if(PortalCatalog.ValidPack(record.Pack))actions.Controls.Add(Btn("Modpack oficial ↗",()=>OpenUrl(record.Pack)));
+            actions.Controls.Add(TrackTransferButton(Btn(RnInstalled(record)!=null?"Jogar":"Instalar e jogar",()=>PlayOfficialServer(record),true),record.Name)); if(PortalCatalog.ValidPack(record.Pack))actions.Controls.Add(Btn("Modpack oficial ↗",()=>OpenUrl(record.Pack)));
         }else{
             actions.Controls.Add(Btn("Remover",()=>{if(PopupMessage(this,"Remover "+name+" da sua lista?","Remover servidor",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes){data.Servers.Remove(server);Save("Servidores");}}));
         }

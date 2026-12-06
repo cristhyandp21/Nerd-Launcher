@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -17,7 +17,7 @@ internal sealed class PackRelease
 {
     internal string Id, Number, Channel, Address, Hash;
     internal string[] Games, Loaders;
-    internal long Size;
+    internal long Size; internal DateTimeOffset Published;
     public override string ToString() { return Number + "  ·  " + Channel + "  ·  " + string.Join(", ", Loaders); }
 }
 
@@ -85,7 +85,7 @@ internal static class ModrinthCatalog
                 !Uri.TryCreate(Vanilla.Field(file, "url"), UriKind.Absolute, out uri) || uri.Scheme != "https" || uri.Host != "cdn.modrinth.com" ||
                 !uri.IsDefaultPort || uri.UserInfo.Length != 0 || !uri.AbsolutePath.StartsWith("/data/" + project + "/", StringComparison.Ordinal)) continue;
             output.Add(new PackRelease { Id = id, Address = uri.AbsoluteUri, Hash = hash.ToLowerInvariant(), Number = Vanilla.Field(item, "version_number"),
-                Channel = Vanilla.Field(item, "version_type"), Size = size, Games = ((object[])item["game_versions"]).OfType<string>().ToArray(),
+                Channel = Vanilla.Field(item, "version_type"), Published = Vanilla.Published(Vanilla.Field(item,"date_published")), Size = size, Games = ((object[])item["game_versions"]).OfType<string>().ToArray(),
                 Loaders = ((object[])item["loaders"]).OfType<string>().ToArray() });
         }
         return output.ToArray();
@@ -142,7 +142,7 @@ internal static partial class Vanilla
 
 internal sealed partial class Dashboard
 {
-    private void ChoosePackRelease(Pack pack)
+    private void ChoosePackRelease(Pack pack,string gameFilter=null,string loaderFilter=null)
     {
         var fields = Column();
         using (var dialog = Dialog("Versões no Modrinth", fields))
@@ -182,12 +182,12 @@ internal sealed partial class Dashboard
             {
                 try
                 {
-                    releases = await Task.Run(() => ModrinthCatalog.Versions(root, pack.Id, out cached));
+                    releases = await Task.Run(() => ModrinthCatalog.Versions(root, pack.Id, out cached).Where(v=>(string.IsNullOrEmpty(gameFilter)||v.Games.Contains(gameFilter))&&(string.IsNullOrEmpty(loaderFilter)||v.Loaders.Contains(loaderFilter))).ToArray());
                     if (dialog.IsDisposed || !dialog.Visible) return;
                     if (releases.Length == 0) { status.Text = "Este projeto não publicou um .mrpack compatível."; return; }
                     games.Items.Add("Todas as versões");
                     games.Items.AddRange(releases.SelectMany(v => v.Games).Distinct().ToArray());
-                    games.SelectedIndex = 0;
+                    games.SelectedIndex = !string.IsNullOrEmpty(gameFilter)&&games.Items.Contains(gameFilter)?games.Items.IndexOf(gameFilter):0;
                 }
                 catch (Exception ex) { if (!dialog.IsDisposed && dialog.Visible) status.Text = ErrorText(ex); }
             };
@@ -198,12 +198,12 @@ internal sealed partial class Dashboard
 
     private async void InstallModpack(Pack pack, PackRelease release,bool launchAfter)
     {
-        if (busy||signingIn||launchAfter&&!ReadyToLaunch()) return; var installed=data.Instances.FirstOrDefault(i=>i.PackProjectId==pack.Id&&i.PackReleaseId==release.Id); if(installed!=null){Play(installed,launchAfter);return;}
+        if (busy||signingIn||launchAfter&&!ReadyToLaunch()) return; var installed=Vanilla.FindExploreInstance(data.Instances,pack,release.Id); if(installed!=null&&Directory.Exists(Path.Combine(root,"instances",installed.GameVersion,installed.Id))){Play(installed,launchAfter);return;}
         var operation = new CancellationTokenSource();
         busy = canCancel = true;
         preparation = operation;
         activity = "Baixando " + pack.Title + " " + release.Number + "…";
-        Instance created=null; bool saved=false; string id=Guid.NewGuid().ToString("N"); var memory=data.Memory;var java=data.Java;var player=data.Nickname; BeginHomeTransfer(pack.Title); if(current!="Início")Go("Downloads"); else if(homeTransfer!=null)viewport.ScrollControlIntoView(homeTransfer);
+        Instance created=null; bool saved=false; string id=Guid.NewGuid().ToString("N"); var memory=data.Memory;var java=data.Java;var player=data.Nickname; BeginHomeTransfer(pack.Title); UpdateActivityView();
         IProgress<string> progress = new Progress<string>(value => {
             if (preparation != operation || operation.IsCancellationRequested) return;
             activity = value; UpdateActivityView();

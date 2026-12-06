@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -25,6 +25,7 @@ internal sealed partial class Dashboard
             var toggle=Btn("Ativar / desativar",null);var remove=Btn("Remover",null);var update=Btn("Ver atualizações",null);
             fields.Controls.Add(Row(toggle,remove,update));
             fields.Controls.Add(LabelText("Buscar no Modrinth",14,Ink,true));
+            fields.Controls.Add(Btn("Biblioteca CurseForge",()=>OpenCurseForge(instance,6)));
             var term=Input(360,100);var search=Btn("Buscar",null,true);fields.Controls.Add(Row(term,search));
             var results=new StyledComboBox{Width=600,BackColor=Surface,ForeColor=Ink};
             Field(fields,"Projeto",results);

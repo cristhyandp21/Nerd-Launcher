@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -22,6 +22,7 @@ internal sealed partial class Dashboard
             Func<string> kind=()=>category.SelectedIndex==0?"resourcepack":"shader";
             var local=new StyledComboBox{Width=600,BackColor=Surface,ForeColor=Ink};Field(fields,"Instalados",local);
             var toggle=Btn("Desativar",null);var remove=Btn("Remover",null);fields.Controls.Add(Row(toggle,remove));
+            fields.Controls.Add(Btn("Biblioteca CurseForge",()=>OpenCurseForge(instance,category.SelectedIndex==0?12:6552)));
             var term=Input(360,100);var search=Btn("Buscar",null,true);fields.Controls.Add(Row(term,search));
             var projects=new StyledComboBox{Width=600,BackColor=Surface,ForeColor=Ink};Field(fields,"Projeto",projects);
             var versions=new StyledComboBox{Width=600,BackColor=Surface,ForeColor=Ink};Field(fields,"Versão publicada",versions);

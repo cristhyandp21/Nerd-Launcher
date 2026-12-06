@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -13,7 +13,7 @@ public sealed class Instance
 {
     public Instance() { GameVersion = Vanilla.DefaultVersion; }
     public string GameVersion { get; set; } public string Loader { get; set; } public string LoaderVersion { get; set; }
-    public string Id { get; set; } public string PackProjectId { get; set; } public string PackReleaseId { get; set; } public string PackVersion { get; set; }
+    public string Id { get; set; } public string PackProjectId { get; set; } public string PackReleaseId { get; set; } public string PackVersion { get; set; } public string PackProvider { get; set; }
     public string Name { get; set; }
     public int Memory { get; set; }
 }
@@ -88,14 +88,15 @@ public sealed class Preferences
 internal sealed class Pack
 {
     internal string Id, Title, Author, Description, IconUrl; internal byte[] IconBytes;
-    internal long Downloads; public override string ToString(){return Title+" · "+Author;}
+    internal string Provider, PageUrl; internal long Downloads; public override string ToString(){return Title+" · "+Author;}
 
-    internal static Pack[] Search(string term, string loader, string root, out DateTime? cached, int limit = 24)
+    internal static Pack[] Search(string term, string loader, string root, out DateTime? cached, int limit = 24, string game=null, int sort=0)
     {
-        var facets = loader.Length == 0 ? "[[\"project_type:modpack\"]]" :
-            "[[\"project_type:modpack\"],[\"categories:" + loader + "\"]]";
-        var address = "https://api.modrinth.com/v2/search?limit=" + Math.Max(1,Math.Min(100,limit)) + "&facets=" + Uri.EscapeDataString(facets) +
-            "&query=" + Uri.EscapeDataString(term) + "&index=" + (term.Length == 0 ? "downloads" : "relevance");
+        var groups=new List<string[]>{new[]{"project_type:modpack"}};
+        if(!string.IsNullOrEmpty(loader))groups.Add(new[]{"categories:"+loader});
+        if(!string.IsNullOrEmpty(game))groups.Add(new[]{"versions:"+game});
+        var facets=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(groups);
+        var address="https://api.modrinth.com/v2/search?limit="+Math.Max(1,Math.Min(100,limit))+"&facets="+Uri.EscapeDataString(facets)+"&query="+Uri.EscapeDataString(term)+"&index="+(sort==1?"updated":sort==2?"newest":term.Length==0?"downloads":"relevance");
         var json = Vanilla.Json(ModrinthCatalog.Read(root, address, 3 * 1024 * 1024, out cached));
         return ((object[])json["hits"]).Select(Vanilla.Object).Select(pack => new Pack {
             Id = Vanilla.Field(pack, "project_id"),
