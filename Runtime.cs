@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -142,7 +142,7 @@ internal static partial class Vanilla
             }
         }
         VerifyRuntime(staging,entries,token);
-        if(JavaMajor(SafePath(staging,"bin/java.exe"))!=major)throw new IOException("A versão do Java oficial não confere.");
+        int detected=JavaMajor(SafePath(staging,"bin/java.exe"));if(detected!=major)throw new IOException("Java oficial: esperado Java "+major+" x64; "+(detected==0?"arquitetura ou metadados não reconhecidos.":"detectado Java "+detected+"."));
         if(staging!=destination)Directory.Move(staging,destination);
         return SafePath(destination,"bin/java.exe");
     }

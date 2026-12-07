@@ -334,19 +334,49 @@ internal static partial class Vanilla
         return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
     }
 
-    internal static int JavaMajor(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathRooted(path) ||
-            !string.Equals(Path.GetFileName(path), "java.exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return 0;
-        var parent = Directory.GetParent(Path.GetDirectoryName(path));
-        if (parent == null) return 0;
-        var release = Path.Combine(parent.FullName, "release");
-        if (!File.Exists(release) || new FileInfo(release).Length > 65536) return 0;
-        string text = File.ReadAllText(release);
-        if (!Regex.IsMatch(text, @"(?mi)^OS_ARCH=""(?:x86_64|amd64)""\r?$")) return 0;
-        var match = Regex.Match(text, @"(?m)^JAVA_VERSION=""(?:1\.)?(\d+)");
-        int result;
-        return match.Success && int.TryParse(match.Groups[1].Value, out result) ? result : 0;
+    // The official jlink image may omit OS_ARCH. Read the PE machine and optional header
+    // rather than assuming that metadata field is present or executing an untrusted Java.
+    private static bool JavaExecutableX64(string path){
+        using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))using(var reader=new BinaryReader(stream)){
+            if(stream.Length<256||reader.ReadUInt16()!=0x5a4d)return false;
+            stream.Position=0x3c;int pe=reader.ReadInt32();if(pe<64||pe>1024*1024||pe>stream.Length-26)return false;
+            stream.Position=pe;if(reader.ReadUInt32()!=0x00004550||reader.ReadUInt16()!=0x8664)return false;
+            stream.Position=pe+20;int optional=reader.ReadUInt16();int flags=reader.ReadUInt16();
+            return optional>=112&&pe+24L+optional<=stream.Length&&(flags&2)!=0&&(flags&0x2000)==0&&reader.ReadUInt16()==0x20b;
+        }
+    }
+    private static int ParseJavaRelease(string text){
+        var versions=Regex.Matches(text,@"(?m)^JAVA_VERSION=""(?:1\.)?([0-9]{1,2})(?:[._+\-][A-Za-z0-9._+\-]+)?""\r?$");
+        if(versions.Count!=1)return 0;
+        var arch=Regex.Matches(text,@"(?mi)^OS_ARCH\s*=[^\r\n]*");
+        if(arch.Count>1||arch.Count==1&&!Regex.IsMatch(arch[0].Value,@"\AOS_ARCH=""(?:x86_64|amd64|x64)""\z",RegexOptions.IgnoreCase))return 0;
+        int major;return int.TryParse(versions[0].Groups[1].Value,out major)&&major>=8&&major<=99?major:0;
+    }
+    internal static int JavaMajor(string path){
+        try{
+            if(string.IsNullOrWhiteSpace(path)||!Path.IsPathRooted(path)||!string.Equals(Path.GetFileName(path),"java.exe",StringComparison.OrdinalIgnoreCase)||!File.Exists(path))return 0;
+            RejectLinkedPath(path);
+            var parent=Directory.GetParent(Path.GetDirectoryName(path));if(parent==null)return 0;
+            string release=Path.Combine(parent.FullName,"release");RejectLinkedPath(release);
+            if(!File.Exists(release)||new FileInfo(release).Length>65536||!JavaExecutableX64(path))return 0;
+            return ParseJavaRelease(File.ReadAllText(release));
+        }catch(IOException){return 0;}catch(UnauthorizedAccessException){return 0;}catch(ArgumentException){return 0;}catch(System.Security.SecurityException){return 0;}
+    }
+    internal static void TestJavaDetection(){
+        string dir=Path.Combine(Path.GetTempPath(),"nerd-java-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.Combine(dir,"bin"));
+        string java=Path.Combine(dir,"bin","java.exe"),release=Path.Combine(dir,"release");
+        try{
+            // Non-executable synthetic PE fixture; it is never started.
+            byte[] pe=new byte[512];using(var m=new MemoryStream(pe))using(var w=new BinaryWriter(m)){w.Write((ushort)0x5a4d);m.Position=0x3c;w.Write(128);m.Position=128;w.Write((uint)0x00004550);w.Write((ushort)0x8664);m.Position=148;w.Write((ushort)240);w.Write((ushort)2);w.Write((ushort)0x20b);}
+            File.WriteAllBytes(java,pe);File.WriteAllText(release,"JAVA_VERSION=\"21.0.13.1\"\nMODULES=\"java.base\"\n");
+            if(JavaMajor(java)!=21)throw new IOException("Official Java without OS_ARCH rejected.");
+            File.WriteAllText(release,"JAVA_VERSION=\"1.8.0_462\"\r\nOS_ARCH=\"amd64\"\r\n");if(JavaMajor(java)!=8)throw new IOException("Java 8 detection failed.");
+            File.WriteAllText(release,"JAVA_VERSION=\"17.0.17\"\nOS_ARCH=\"x86\"\n");if(JavaMajor(java)!=0)throw new IOException("Conflicting architecture accepted.");
+            File.WriteAllText(release,"JAVA_VERSION=\"21.0.13.1\"\n");pe[132]=0x4c;pe[133]=0x01;File.WriteAllBytes(java,pe);if(JavaMajor(java)!=0)throw new IOException("32-bit PE accepted.");
+            pe[132]=0x64;pe[133]=0xaa;File.WriteAllBytes(java,pe);if(JavaMajor(java)!=0)throw new IOException("ARM64 PE accepted.");
+            pe[132]=0x64;pe[133]=0x86;File.WriteAllBytes(java,pe);File.WriteAllText(release,"JAVA_VERSION=\"21\"\nJAVA_VERSION=\"17\"\n");if(JavaMajor(java)!=0)throw new IOException("Conflicting Java versions accepted.");
+            File.WriteAllText(release,"JAVA_VERSION=\"21\"\n");File.WriteAllBytes(java,new byte[]{77,90});if(JavaMajor(java)!=0)throw new IOException("Truncated PE accepted.");
+        }finally{Directory.Delete(dir,true);}
     }
 
     internal static string FindJava(int major = 0)

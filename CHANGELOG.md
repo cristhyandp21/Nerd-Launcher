@@ -1,3 +1,14 @@
+# Nerd Launcher 0.33.3
+
+- Corrigida a detecção do Java oficial da Mojang quando o arquivo release não contém OS_ARCH, incluindo Java 21.0.13.1.
+- Validação da arquitetura Windows x64 diretamente no cabeçalho PE do executável, sem executar o Java para detectá-lo.
+- Mensagens de diagnóstico mais claras para versões ou arquiteturas incompatíveis.
+- Mantidas as verificações de integridade do runtime oficial e as demais proteções.
+
+Não é necessário reinstalar os modpacks. A inicialização completa no computador do testador ainda precisa ser confirmada. Sem Authenticode ou auditoria independente.
+
+---
+
 # Nerd Launcher 0.33.2
 
 - Logos oficiais de modpacks CurseForge e Modrinth nas instâncias instaladas.
