@@ -43,7 +43,7 @@ internal static partial class Vanilla
             token.ThrowIfCancellationRequested();Commit(temp,cache);return cache;
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    internal static Instance CfInstallPackArchive(string root,string archive,string project,string release,string title,string version,int memory,Action<string> report,CancellationToken token,string expectedGame=null,bool preflightOnly=false){
+    internal static Instance CfInstallPackArchive(string root,string archive,string project,string release,string title,string version,int memory,Action<string> report,CancellationToken token,string expectedGame=null,bool preflightOnly=false,Func<CfManualFile[],CancellationToken,bool> manual=null){
         using(var input=File.OpenRead(archive))using(var zip=new ZipArchive(input,ZipArchiveMode.Read)){
             if(zip.Entries.Count>15000||zip.Entries.Count(e=>e.FullName=="manifest.json")!=1)throw new IOException("Manifesto CurseForge ausente ou duplicado.");
             var m=Json(Utf8.GetBytes(ReadZipText(zip,"manifest.json")));
@@ -64,16 +64,22 @@ internal static partial class Vanilla
             var files=CfBatch("mods/files","fileIds",refs.Select(x=>CfValue(x,"fileID")).ToArray(),token).ToDictionary(x=>CfValue(x,"id"));
             var sources=new Dictionary<string,CfSource>(StringComparer.Ordinal);var plan=new List<KeyValuePair<string,Dictionary<string,object>>>();var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);long total=0;
             var profile=new Instance{Id=id,Name=(title??"CurseForge").Substring(0,Math.Min(48,(title??"CurseForge").Length)),GameVersion=game,Loader=loader,LoaderVersion=loaderVersion,Memory=memory,PackProjectId=project,PackReleaseId=release,PackVersion=version,PackProvider="curseforge"};
-            int checkedSources=0;foreach(var r in refs){token.ThrowIfCancellationRequested();
+            var missing=new Dictionary<string,CfManualFile>();int checkedSources=0;foreach(var r in refs){token.ThrowIfCancellationRequested();
                 string pid=CfValue(r,"projectID"),fid=CfValue(r,"fileID");Dictionary<string,object> meta,f;
                 if(!projects.TryGetValue(pid,out meta)||!files.TryGetValue(fid,out f)||CfValue(f,"modId")!=pid||CfValue(meta,"gameId")!="432")throw new IOException("Metadados indisponiveis: "+pid+"/"+fid);
                 int category; if(!int.TryParse(CfValue(meta,"classId"),out category)||!CfCanInstall(f,profile,category,false))throw new IOException("Arquivo de pacote nao suportado: "+pid+"/"+fid);
                 string folder=category==6?"mods":category==12?"resourcepacks":"shaderpacks";string relative=folder+"/"+CfValue(f,"fileName");
                 PackPath(stage,relative);
                 total+=Convert.ToInt64(f["fileLength"]);if(total>PackTotalLimit||!seen.Add(relative))throw new IOException("Pacote acima do limite ou arquivo duplicado.");
-                sources.Add(relative,CfResolveSource(root,f,meta));plan.Add(new KeyValuePair<string,Dictionary<string,object>>(relative,f));report("Verificando fontes: "+(++checkedSources)+"/"+refs.Length);
+                var source=CfResolveSource(root,f,meta);if(source==null){var request=CfManualRequest(f,meta);if(CfManualReady(root,request))source=CfManualSource(root,request);else{request.CanSkipVisual=CfCanSkipVisual(category,request.FileName,pid,files.Values);missing.Add(relative,request);}}if(source!=null)sources.Add(relative,source);plan.Add(new KeyValuePair<string,Dictionary<string,object>>(relative,f));report("Verificando fontes: "+(++checkedSources)+"/"+refs.Length);
             }
             foreach(var entry in zip.Entries)if(entry.FullName.StartsWith("overrides/",StringComparison.Ordinal)&&seen.Contains(entry.FullName.Substring(10)))throw new IOException("Override conflita com arquivo verificado.");
+            if(missing.Count>0){
+                report("Aguardando "+missing.Count+" arquivo(s) de download manual.");
+                if(manual==null)throw new IOException("Download manual necessário: "+string.Join("; ",missing.Values.Select(v=>v.ToString())));
+                if(!manual(missing.Values.ToArray(),token))throw new OperationCanceledException("Importação cancelada.",token);
+                token.ThrowIfCancellationRequested();profile.SkippedClientVisuals=CfFinishManual(root,missing,sources,plan,token);if(profile.SkippedClientVisuals>0)report("Continuando sem "+profile.SkippedClientVisuals+" pacote(s) visual(is) de cliente. O launcher continuará normalmente.");
+            }
             if(preflightOnly){report("PASS official preflight "+title+" "+plan.Count+" files "+total+" bytes");return profile;}
             using(var gate=new FileStream(Path.Combine(root,"installation.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
                 if(Directory.Exists(stage)||File.Exists(stage)||Directory.Exists(target)||File.Exists(target))throw new IOException("Diretorio de instalacao ja existente."); Directory.CreateDirectory(stage);
@@ -85,11 +91,11 @@ internal static partial class Vanilla
             }
         }
     }
-    internal static Instance CfInstallCatalogPack(string root,Pack pack,Dictionary<string,object> f,int memory,Action<string> report,CancellationToken token){
+    internal static Instance CfInstallCatalogPack(string root,Pack pack,Dictionary<string,object> f,int memory,Action<string> report,CancellationToken token,Func<CfManualFile[],CancellationToken,bool> manual=null){
         if(!CfPackAvailable(f)||CfValue(f,"modId")!=pack.Id||!CurseForgeCatalog.Id(pack.Id))throw new IOException("Modpack indisponivel.");
         var meta=Object(CurseForgeCatalog.Read("mods/"+pack.Id)["data"]);
         if(CfValue(meta,"id")!=pack.Id||CfValue(meta,"classId")!="4471"||!string.Equals(CfValue(meta,"allowModDistribution"),"True",StringComparison.OrdinalIgnoreCase))throw new IOException("Distribuicao do modpack nao autorizada.");
         Directory.CreateDirectory(root);string archive=CfCacheFile(root,f,token);
-        var profile=CfInstallPackArchive(root,archive,pack.Id,CfValue(f,"id"),pack.Title,CfValue(f,"displayName"),memory,report,token);InstancePackArt.Ensure(root,profile,InstancePackArt.FromCurseForge(meta,pack.Id));return profile;
+        var profile=CfInstallPackArchive(root,archive,pack.Id,CfValue(f,"id"),pack.Title,CfValue(f,"displayName"),memory,report,token,null,false,manual);InstancePackArt.Ensure(root,profile,InstancePackArt.FromCurseForge(meta,pack.Id));return profile;
     }
 }

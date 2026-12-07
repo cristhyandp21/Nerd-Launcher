@@ -40,8 +40,8 @@ internal static partial class Vanilla
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
     internal static void TestRnOfficial(){string root=Path.Combine(Path.GetTempPath(),"nerd-official-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);try{foreach(var server in PortalCatalog.Included().Servers){var pack=RnPackFor(server);if(pack==null)continue;var archive=RnArchive(root,pack,Console.WriteLine,CancellationToken.None);CfInstallPackArchive(root,archive,"rn-"+pack.Slug,pack.Hash,server.Name,pack.Version,4096,Console.WriteLine,CancellationToken.None,pack.Game,true);var start=new System.Diagnostics.ProcessStartInfo("java.exe");RnQuickPlay(start,pack.Host,pack.Game);if(!start.Arguments.EndsWith(pack.Host,StringComparison.Ordinal))throw new IOException("QuickPlay failed");}}finally{Directory.Delete(root,true);}}
-    internal static Instance InstallRnPack(string root,RnPack pack,string name,int memory,Action<string> report,CancellationToken token){
-        var profile=CfInstallPackArchive(root,RnArchive(root,pack,report,token),"rn-"+pack.Slug,pack.Hash,name,pack.Version,memory,report,token,pack.Game);InstancePackArt.Ensure(root,profile);return profile;
+    internal static Instance InstallRnPack(string root,RnPack pack,string name,int memory,Action<string> report,CancellationToken token,Func<CfManualFile[],CancellationToken,bool> manual=null){
+        var profile=CfInstallPackArchive(root,RnArchive(root,pack,report,token),"rn-"+pack.Slug,pack.Hash,name,pack.Version,memory,report,token,pack.Game,false,manual);InstancePackArt.Ensure(root,profile);return profile;
     }
 }
 internal sealed partial class Dashboard
@@ -62,7 +62,7 @@ internal sealed partial class Dashboard
         Instance created=null;
         try{
             var progress=new Progress<string>(s=>{if(preparation==operation&&!IsDisposed){activity=s;UpdateActivityView();}});
-            created=await Task.Run(()=>Vanilla.InstallRnPack(root,pack,server.Name,data.Memory,((IProgress<string>)progress).Report,operation.Token));
+            created=await Task.Run(()=>Vanilla.InstallRnPack(root,pack,server.Name,data.Memory,((IProgress<string>)progress).Report,operation.Token,RequestCfManual));
             data.Instances.Insert(0,created);
             try{PersistTrayPreferences();}catch{data.Instances.Remove(created);created=null;throw;}
             activity="Modpack instalado e verificado.";

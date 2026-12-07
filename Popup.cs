@@ -78,7 +78,7 @@ internal sealed partial class Dashboard
         private bool closed, disposed, shown, notified;
         private DialogResult result;
         private Size requested = new Size(640,440); internal PopupTone Tone;
-        internal Button AcceptButton, CancelButton;
+        internal Button AcceptButton, CancelButton; internal Func<bool> CanClose;
         internal event EventHandler Shown, FormClosed;
         internal Popup(Dashboard host,string title,FlowLayoutPanel fields) { this.host=host; this.title=title; this.fields=fields; Tone=ToneFor(title); }
         public IntPtr Handle { get { return host.Handle; } }
@@ -86,7 +86,7 @@ internal sealed partial class Dashboard
         internal bool IsDisposed { get { return disposed || closed || host.IsDisposed; } }
         internal bool Visible { get { return shown && !closed && overlay!=null && overlay.Visible; } }
         internal DialogResult DialogResult { get { return result; } set { result=value; if (value!=DialogResult.None) Close(); } }
-        internal void Close() { if (closed) return; closed=true; if (result==DialogResult.None) result=DialogResult.Cancel; NotifyClosed(); } private void NotifyClosed() { if (shown && !notified) { notified=true; if (FormClosed!=null) FormClosed(this,EventArgs.Empty); } }
+        internal void Close() { if (closed || CanClose!=null&&!CanClose()) return; closed=true; if (result==DialogResult.None) result=DialogResult.Cancel; NotifyClosed(); } private void NotifyClosed() { if (shown && !notified) { notified=true; if (FormClosed!=null) FormClosed(this,EventArgs.Empty); } }
         internal bool HandleKey(Keys keys)
         {
             if (keys==Keys.Escape) {

@@ -69,7 +69,7 @@ internal sealed partial class Dashboard
                     if(PopupMessage(this,"Instalar e jogar "+pack.Title+" - "+CurseForgeCatalog.Value(file,"displayName")+"? Mods executam codigo de terceiros.","Instalar e jogar",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
                     int memory=data.Memory;
                     var progress=new Progress<string>(s=>{if(preparation==operation&&!IsDisposed){activity=s;UpdateActivityView();}});
-                    created=await Task.Run(()=>Vanilla.CfInstallCatalogPack(root,pack,file,memory,((IProgress<string>)progress).Report,operation.Token));
+                    created=await Task.Run(()=>Vanilla.CfInstallCatalogPack(root,pack,file,memory,((IProgress<string>)progress).Report,operation.Token,RequestCfManual));
                     data.Instances.Insert(0,created);
                     try{PersistTrayPreferences();}catch{data.Instances.Remove(created);created=null;throw;}
 

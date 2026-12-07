@@ -1,3 +1,15 @@
+# Nerd Launcher 0.33.4
+
+- Resolução automática de arquivos CurseForge por fontes alternativas autorizadas, incluindo Modrinth e URLs GitHub Releases cadastradas em manifestos assinados RN Team.
+- Importação manual em lote de arquivos indisponíveis, com verificação de tamanho e SHA-1.
+- Aviso para recursos visuais client-side indisponíveis, permitindo continuar sem resource packs ou shaders dispensáveis após confirmação.
+- Mods Java obrigatórios e dependências obrigatórias declaradas não são ignorados.
+- Indicação de recursos visuais omitidos na biblioteca de instâncias.
+
+Pré-teste com o manifesto real DeceasedCraft 8448820: 315 arquivos com fontes resolvidas, 2 recursos visuais dispensáveis e nenhum mod Java omitido. A instalação integral e inicialização do jogo ainda não foram verificadas. O visual pode diferir. Nenhuma nova fonte sem autorização foi cadastrada. Sem Authenticode ou auditoria independente.
+
+---
+
 # Nerd Launcher 0.33.3
 
 - Corrigida a detecção do Java oficial da Mojang quando o arquivo release não contém OS_ARCH, incluindo Java 21.0.13.1.
