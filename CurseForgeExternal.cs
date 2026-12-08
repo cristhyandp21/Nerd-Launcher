@@ -32,20 +32,37 @@ internal static partial class Vanilla {
         // GitHub release assets use short-lived signed redirects. No other redirect is allowed.
         return (from.Host=="github.com"||CfGithubAssets.Contains(from.Host))&&CfGithubAssets.Contains(next.Host);
     }
-    private static HttpWebResponse CfExternalRequest(CfSource source,CancellationToken token){
-        Uri uri=new Uri(source.Url);
-        for(int n=0;n<5;n++){
+    private static HttpWebResponse CfExternalRequest(CfSource source, CancellationToken token)
+    {
+        Uri uri = new Uri(source.Url);
+        for (int n = 0; n < 5; n++)
+        {
             token.ThrowIfCancellationRequested();
-            var req=(HttpWebRequest)WebRequest.Create(uri);req.AllowAutoRedirect=false;req.UserAgent=UserAgent;req.Timeout=15000;req.ReadWriteTimeout=20000;
-            var res=(HttpWebResponse)req.GetResponse();
-            if(res.StatusCode==HttpStatusCode.OK)return res;
-            int status=(int)res.StatusCode;string location=res.Headers["Location"];res.Dispose();
+
+            var req = (HttpWebRequest)WebRequest.Create(uri);
+            req.AllowAutoRedirect = false;
+            req.UserAgent = UserAgent;
+            req.Timeout = 15000;
+            req.ReadWriteTimeout = 20000;
+
+            var res = (HttpWebResponse)req.GetResponse();
+            if (res.StatusCode == HttpStatusCode.OK)
+                return res;
+
+            int status = (int)res.StatusCode;
+            string location = res.Headers["Location"];
+            res.Dispose();
+
             Uri next;
-            if(!new[]{301,302,303,307,308}.Contains(status)||!Uri.TryCreate(uri,location,out next)||!CfExternalRedirect(uri,next))throw new IOException("Redirecionamento externo não autorizado.");
-            uri=next;
+            if (!new[] { 301, 302, 303, 307, 308 }.Contains(status) ||
+                !Uri.TryCreate(uri, location, out next) || !CfExternalRedirect(uri, next))
+                throw new IOException("Redirecionamento externo não autorizado.");
+
+            uri = next;
         }
         throw new IOException("Limite de redirecionamentos externos.");
     }
+
     internal static void TestCfExternal(){
         string p="1379982",id="7194089",sha1=new string('a',40),sha512=new string('b',128),prefix="https://redenerds.com.br/downloads/launcher/authorized/"+p+"/"+id;
         Func<string,byte[]> manifest=url=>Encoding.UTF8.GetBytes("RNTeam.NerdLauncher.AuthorizedFile.v2\n"+p+"\n"+id+"\n"+sha1+"\n151650\n"+sha512+"\n"+url+"\n");

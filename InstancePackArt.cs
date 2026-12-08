@@ -8,30 +8,76 @@ using System.Drawing.Imaging;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-internal static class InstancePackArt {
-    private static string PathFor(string root,Instance instance){
-        if(instance==null||!Regex.IsMatch(instance.Id??"",@"\A[a-f0-9]{32}\z"))throw new IOException("Invalid instance ID.");
-        string path=Path.Combine(root,"instance-icons",instance.Id+".png");Vanilla.RejectLinkedPath(path);return path;
+internal static class InstancePackArt
+{
+    private static string PathFor(string root, Instance instance)
+    {
+        if (instance == null || !Regex.IsMatch(instance.Id ?? "", @"\A[a-f0-9]{32}\z"))
+            throw new IOException("Invalid instance ID.");
+
+        string path = Path.Combine(root, "instance-icons", instance.Id + ".png");
+        Vanilla.RejectLinkedPath(path);
+        return path;
     }
-    internal static byte[] Read(string root,Instance instance){
-        try{
-            string path=PathFor(root,instance);if(!File.Exists(path)||new FileInfo(path).Length>512*1024)return null;
-            byte[] bytes=File.ReadAllBytes(path);
-            using(var stream=new MemoryStream(bytes))using(var img=Image.FromStream(stream,false,true))
-                return img.RawFormat.Guid==ImageFormat.Png.Guid&&img.Width>0&&img.Height>0&&img.Width<=192&&img.Height<=192?bytes:null;
-        }catch(Exception){return null;}
+
+    internal static byte[] Read(string root, Instance instance)
+    {
+        try
+        {
+            string path = PathFor(root, instance);
+            if (!File.Exists(path) || new FileInfo(path).Length > 512 * 1024)
+                return null;
+
+            byte[] bytes = File.ReadAllBytes(path);
+            using (var stream = new MemoryStream(bytes))
+            using (var img = Image.FromStream(stream, false, true))
+                return img.RawFormat.Guid == ImageFormat.Png.Guid && img.Width > 0 &&
+                    img.Height > 0 && img.Width <= 192 && img.Height <= 192 ? bytes : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
-    internal static bool Save(string root,Instance instance,byte[] bytes){
-        if(bytes==null||bytes.Length>4*1024*1024||bytes.Length==0||string.IsNullOrEmpty(instance.PackProjectId))return false;
-        try{
-            string path=PathFor(root,instance);byte[] png=PackIcons.ConvertIcon(bytes);if(png.Length>512*1024)return false;
-            Directory.CreateDirectory(Path.GetDirectoryName(path));Vanilla.RejectLinkedPath(path);
-            string temp=path+"."+Guid.NewGuid().ToString("N")+".part";
-            try{using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))output.Write(png,0,png.Length);
-                if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);return true;
-            }finally{if(File.Exists(temp))File.Delete(temp);}
-        }catch(Exception){return false;}
+
+    internal static bool Save(string root, Instance instance, byte[] bytes)
+    {
+        if (bytes == null || bytes.Length > 4 * 1024 * 1024 || bytes.Length == 0 ||
+            string.IsNullOrEmpty(instance.PackProjectId))
+            return false;
+
+        try
+        {
+            string path = PathFor(root, instance);
+            byte[] png = PackIcons.ConvertIcon(bytes);
+            if (png.Length > 512 * 1024)
+                return false;
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            Vanilla.RejectLinkedPath(path);
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
+            try
+            {
+                using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    output.Write(png, 0, png.Length);
+                if (File.Exists(path))
+                    File.Replace(temp, path, null);
+                else
+                    File.Move(temp, path);
+                return true;
+            }
+            finally
+            {
+                if (File.Exists(temp))
+                    File.Delete(temp);
+            }
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
+
     internal static Pack FromCurseForge(Dictionary<string,object> meta,string id){
         if(CurseForgeCatalog.Value(meta,"id")!=id||CurseForgeCatalog.Value(meta,"gameId")!="432"||CurseForgeCatalog.Value(meta,"classId")!="4471")return null;
         object logo;var image=meta.TryGetValue("logo",out logo)?logo as Dictionary<string,object>:null;

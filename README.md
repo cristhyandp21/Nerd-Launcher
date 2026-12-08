@@ -1,45 +1,46 @@
 # Nerd Launcher
 
-Independent Windows launcher for Minecraft: Java Edition, maintained by RN Team for the Rede Nerds community. Written in C# and Windows Forms; the original launcher source code is licensed under MIT.
+Launcher independente da RN Team para Minecraft: Java Edition no Windows, desenvolvido em C# com Windows Forms. O código do launcher é distribuído sob a licença MIT.
 
-[Download the latest public release](https://github.com/cristhyandp21/Nerd-Launcher/releases/latest) · [Build instructions](BUILD.md) · [Privacy policy](PRIVACY.md) · [Security](SECURITY.md) · [Code signing policy](CODE_SIGNING.md)
+**[Baixar o instalador oficial](https://github.com/cristhyandp21/Nerd-Launcher/releases/download/setup-channel/Nerd-Launcher-Setup-1.1.0.zip)** · [Última versão](https://github.com/cristhyandp21/Nerd-Launcher/releases/latest) · [Compilação](BUILD.md)
 
-## Current status
+## Recursos
 
-The 0.33.0 signed release adds CurseForge, one-click official packs, shared installation progress and redesigned dialogs. Independent security review and Authenticode remain pending. See [security notes](SECURITY_0.33.0.md) and [release signing](RELEASE_SIGNING.md).
+- Instâncias independentes do Minecraft Vanilla, Fabric, Quilt, Forge e NeoForge, conforme a compatibilidade de cada versão.
+- Contas Microsoft e perfis offline para jogo local, com seleção manual de múltiplas contas.
+- Catálogos CurseForge e Modrinth, instalação de modpacks e gerenciamento de mods, resource packs e shaders.
+- Fontes alternativas autorizadas e importação manual com verificação de integridade.
+- Servidores da Rede Nerd, notícias, status de conexão e instalação dos modpacks oficiais.
+- Gerenciamento de skins, bandeja do sistema e atualizações assinadas pela RN Team.
+- Migração e backups de modpacks Modrinth compatíveis.
 
-Implemented:
-- Minecraft Vanilla installation, Java runtime selection and isolated game instances.
-- Microsoft browser sign-in using OAuth authorization code with PKCE, plus local offline profiles for local play. Microsoft authentication is needed for authenticated online play. Multi Accounts stores multiple Microsoft/offline profiles and uses one manually selected active account. See [account management](MULTI_ACCOUNTS.md).
-- Modrinth search, release selection and installation of supported .mrpack client modpacks. See [modpack installation](MODPACKS.md).
-- Per-instance mod installation, version selection, required dependency resolution, activation/deactivation, removal with backup, original manifest JAR repair, and ZIP resource/shader management. See [mod manager](MOD_MANAGER.md).
-- Rede Nerds server directory, live status and news, with optional automatic network refreshes in the development build.
-- Account avatar and skin management, Windows notification-area menu and GitHub Releases update checks and independently signed updates (see [release signing](RELEASE_SIGNING.md)).
+## Instalação
 
-Initial loader preparation is implemented for Fabric, Quilt, Forge (Minecraft 1.20.1) and NeoForge (Minecraft 1.21.1). Real loader library and processor tests passed; in-game launch has not been verified end-to-end. See [loader support](LOADERS.md). CurseForge catalog and dependency-aware installation are implemented. Official RN packs use pinned archive hashes. Differential pack migration and compact backups currently apply to supported Modrinth packs. The release embeds two specifically authorized third-party mod files for the official Potato Master 2 pack; no Minecraft game binaries are bundled. See THIRD_PARTY.md.
+Windows x64 com .NET Framework 4.8. A integração com o portal utiliza o Microsoft Edge WebView2 Runtime. Extraia o ZIP do Setup e execute o instalador. O uso normal não exige privilégios de administrador.
 
-## Download and install
+A versão estável atual é a **0.33.4**. Quando um recurso visual dispensável não estiver disponível, é possível continuar a instalação após confirmar o aviso. Mods obrigatórios não são ignorados.
 
-Windows x64, .NET Framework 4.8 or later, and the Microsoft Edge WebView2 Runtime for the portal integration are required. Extract the release ZIP into a folder writable by your user and run the EXE. No administrator privileges are required for normal use. See [installation and removal](INSTALL.md) and [release instructions](RELEASES.md).
+Consulte [instalação e remoção](INSTALL.md) e [histórico de alterações](CHANGELOG.md).
 
-## Source and verification
+## Desenvolvimento
 
-See [BUILD.md](BUILD.md) for the pinned SDK, build commands, automated tests and CI artifacts. Build outputs are unsigned unless an approved signing process explicitly indicates otherwise.
+As instruções de compilação, dependências e testes estão em [BUILD.md](BUILD.md). Para contribuir, consulte [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Code signing policy
+A branch principal acompanha o código da versão estável e pode receber ajustes de documentação e manutenção. O código correspondente ao binário de cada release está identificado pela respectiva tag e arquivo-fonte.
 
-The SignPath Foundation free-signing application was declined because of insufficient public recognition. We may reapply after genuine adoption grows. No current release is signed by SignPath. See the [proposed code signing policy](CODE_SIGNING.md) for the release roles, verification and approval requirements.
+## Segurança e privacidade
 
-## Privacy
+- [Política de segurança](SECURITY.md)
+- [Notas de segurança da versão 0.33.4](SECURITY_0.33.4.md)
+- [Privacidade](PRIVACY.md)
+- [Assinatura das atualizações](RELEASE_SIGNING.md)
+- [Política de assinatura de código](CODE_SIGNING.md)
+- [Fontes externas autorizadas](AUTHORIZED_SOURCES.md)
 
-See [PRIVACY.md](PRIVACY.md). The development build asks before enabling optional automatic connections, including avatar lookup. The existing 0.28.0 release has automatic network features; see the version-specific notes in the policy.
+As atualizações são verificadas por assinatura RSA da RN Team e hashes dos arquivos. Isso não equivale à assinatura Authenticode do Windows. A auditoria independente e a assinatura Authenticode permanecem pendentes.
 
-## Licenses and artwork
+## Licenças
 
-The original project code is MIT; see [LICENSE](LICENSE). Third-party notices and the asset provenance review are documented in [THIRD_PARTY.md](THIRD_PARTY.md). Do not assume that the MIT grant covers third-party artwork or Minecraft trademarks.
+O código original do launcher é licenciado sob [MIT](LICENSE). Os componentes, arquivos e artes de terceiros estão documentados em [THIRD_PARTY.md](THIRD_PARTY.md). A licença do launcher não se estende automaticamente ao conteúdo de terceiros.
 
-Nerd Launcher is not affiliated with or endorsed by Mojang Studios or Microsoft. Minecraft is a trademark of its respective owner.
-
-## Português (Brasil)
-
-Launcher independente da RN Team para Minecraft Java no Windows. Baixe a versão estável na seção Releases. O código em main está em desenvolvimento. Consulte as páginas de instalação, privacidade, segurança e assinatura antes de distribuir novos binários. O suporte completo a modpacks ainda está em desenvolvimento.
+Nerd Launcher é um projeto independente, sem afiliação ou endosso da Mojang Studios ou da Microsoft. Minecraft é uma marca de seu respectivo titular.
