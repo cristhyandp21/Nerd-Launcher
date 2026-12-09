@@ -55,9 +55,12 @@ internal sealed partial class Dashboard
         int version=searchRevision;string term=quickTerm;
         try{
 
-            var matches=await Task.Run(()=>CurseForgeCatalog.Search(term,4471,null,null));
+            var result = await Task.Run(() => CurseForgeCatalog.SearchModpacks(term, null, null, 0, root, false, 5));
+            var matches = result.Packs;
             if(!IsDisposed&&searchResults.Visible&&version==searchRevision){
-                ShowResults(matches,matches.Length==0?"Nenhum modpack encontrado.":"Resultados do CurseForge");
+                string source = result.Modrinth ? "Resultados do Modrinth" : "Resultados do CurseForge";
+                if (result.Fallback) source = "CurseForge indisponível · Modrinth";
+                ShowResults(matches, matches.Length == 0 ? "Nenhum modpack encontrado · " + source : source);
                 LoadVisibleIcons();
             }
         }catch(Exception ex){

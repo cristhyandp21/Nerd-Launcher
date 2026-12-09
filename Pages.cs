@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 internal sealed partial class Dashboard
 {
-    private DateTime? searchCache; private bool exploreModrinth=false; private string exploreGame=""; private int exploreSort=0;
+    private DateTime? searchCache; private string exploreProviderNotice; private bool exploreModrinth=false; private string exploreGame=""; private int exploreSort=0;
 
     private bool InstanceReady(Instance instance)
     {
@@ -128,7 +128,13 @@ internal sealed partial class Dashboard
         var clear=Btn("Limpar",()=>{query="";filter=0;exploreGame="";exploreSort=0;Search();});clear.Width=92;clear.Enabled=!searching;
         body.Controls.Add(Row(game,loader,sort,clear));
         if (searching) { body.Controls.Add(LabelText("Consultando "+(exploreModrinth?"Modrinth":"CurseForge")+"...", 10, Blue)); return; }
-        if (packError.Length > 0) { body.Controls.Add(LabelText(packError, 10, Blue)); return; }
+        if (!string.IsNullOrEmpty(exploreProviderNotice))
+            body.Controls.Add(LabelText(exploreProviderNotice, 10, Waiting, false, Math.Max(240, WidthForPage - 60)));
+        if (packError.Length > 0)
+        {
+            body.Controls.Add(LabelText(packError, 10, Blue, false, Math.Max(240, WidthForPage - 60)));
+            return;
+        }
         if (packs == null)
         {
             body.Controls.Add(LabelText("Os modpacks mais baixados aparecem aqui."));
@@ -154,18 +160,23 @@ internal sealed partial class Dashboard
     {
         if (searching) return;
         searching = true;
-        packError = "";
+        packError = ""; exploreProviderNotice = null;
         Go("Explorar");
         try
         {
             var term = query;
             var loader = Loaders[filter];
-            DateTime? saved = null;
-                        packs = await Task.Run(() => exploreModrinth?Pack.Search(term,loader,root,out saved,24,exploreGame,exploreSort):CurseForgeCatalog.Search(term,4471,exploreGame,loader,exploreSort));
+            string gameVersion = exploreGame; int sort = exploreSort; bool useModrinth = exploreModrinth;
+            var result = await Task.Run(() => CurseForgeCatalog.SearchModpacks(term, gameVersion, loader, sort, root, useModrinth));
+            packs = result.Packs;
+            exploreModrinth = result.Modrinth;
+            searchCache = result.Cached;
+            if (result.Fallback)
+                exploreProviderNotice = "CurseForge temporariamente indisponível. Exibindo resultados do Modrinth. Selecione CurseForge para tentar novamente.";
             var results = packs;
             await Task.Run(() => Parallel.ForEach(results, new ParallelOptions { MaxDegreeOfParallelism = 6 }, pack => pack.IconBytes = PackIcons.Load(root, pack)));
             try { var dir = new DirectoryInfo(Path.Combine(root, "catalog", exploreModrinth?"modrinth-icons":"curseforge-icons")); if (dir.Exists) foreach (var old in dir.GetFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc).Skip(400)) old.Delete(); } catch (Exception) { }
-            searchCache = saved;
+
         }
         catch (Exception error) { packError = ErrorText(error); }
         finally { searching = false; if (!IsDisposed && current == "Explorar") Go(current); }

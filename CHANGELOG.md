@@ -1,3 +1,14 @@
+# Nerd Launcher 0.33.5
+
+- Novo proxy independente do CurseForge em https://api.redenerds.com.br/api/curseforge/ para consultas de catálogo, versões e dependências.
+- Alternância para Modrinth quando o proxy CurseForge retorna indisponibilidade reconhecida, com identificação da origem dos resultados.
+- Correção de sobreposição da notificação de atualização com janelas internas; notificações aguardam a interface disponível.
+- Mantidas as verificações de integridade, as fontes autorizadas e a importação manual da versão anterior.
+
+Testes locais: catálogo real, segurança, interface e integração CurseForge aprovados; instalação real de modpack com 10 mods e pré-testes DreFriends (221 arquivos) e Potato Master 2 (190 arquivos). A execução completa dos jogos e a persistência da infraestrutura após recriação dos containers ainda não foram verificadas. Sem Authenticode ou auditoria independente.
+
+---
+
 # Nerd Launcher 0.33.4
 
 - Resolução automática de arquivos CurseForge por fontes alternativas autorizadas, incluindo Modrinth e URLs GitHub Releases cadastradas em manifestos assinados RN Team.
