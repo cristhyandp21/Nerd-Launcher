@@ -65,19 +65,36 @@ internal sealed partial class Dashboard
     private Label updateLabel,updateHomeLabel;
     private Button updateCheck,updateHomeButton,installSignedUpdate;
     private Panel updateNotice;
+    private string deferredUpdateNotice,visibleUpdateNotice;
+    private readonly System.Windows.Forms.Timer updateNoticeDelay=new System.Windows.Forms.Timer{Interval=350};
+    private bool CanPresentUpdateNotice(){
+        return Visible&&!inTray&&!exiting&&!Disposing&&!IsDisposed&&!busy&&!signingIn&&!applyingUpdate&&!checkingUpdate&&popups.Count==0&&WindowState!=FormWindowState.Minimized&&!changingTray&&!minimizeQueued&&!fadingOut;
+    }
+    private void InitUpdateNotice(){
+        updateNoticeDelay.Tick+=(s,e)=>FlushDeferredUpdateNotice();
+    }
+    private void FlushDeferredUpdateNotice(){
+        if(IsDisposed||Disposing||exiting){updateNoticeDelay.Stop();deferredUpdateNotice=null;return;}
+        if(deferredUpdateNotice==null){updateNoticeDelay.Stop();return;}
+        if(!CanPresentUpdateNotice())return;
+        string version=deferredUpdateNotice;deferredUpdateNotice=null;updateNoticeDelay.Stop();ShowUpdateNotice(version);
+    }
+    private void SuspendUpdateNotice(){
+        if(updateNotice!=null){string version=visibleUpdateNotice;HideUpdateNotice();if(version!=null){deferredUpdateNotice=version;updateNoticeDelay.Start();}}
+    }
     private void HideUpdateNotice(){
-        if(updateNotice==null)return;
+        deferredUpdateNotice=null;visibleUpdateNotice=null;updateNoticeDelay.Stop();if(updateNotice==null)return;
         var notice=updateNotice;updateNotice=null;Controls.Remove(notice);notice.Dispose();
     }
     private void ShowUpdateNotice(string version){
         HideUpdateNotice();
-        if(!Visible||inTray||exiting||Disposing||IsDisposed)return;
+        if(exiting||Disposing||IsDisposed)return;if(!CanPresentUpdateNotice()){deferredUpdateNotice=version;updateNoticeDelay.Start();return;}visibleUpdateNotice=version;
         var notice=new Panel{Size=new Size(370,158),BackColor=Surface,BorderStyle=BorderStyle.FixedSingle,Anchor=AnchorStyles.Bottom|AnchorStyles.Right};
         notice.Location=new Point(Math.Max(0,ClientSize.Width-notice.Width-18),Math.Max(0,ClientSize.Height-notice.Height-18));
         var heading=new Label{Text="Atualização disponível!",Font=new Font("Segoe UI",13,FontStyle.Bold),ForeColor=Ink,AutoSize=true,Location=new Point(14,12)};
         var detail=new Label{Text="Nerd Launcher "+version+" está disponível.\nPacote autenticado pela RN Team.",Font=new Font("Segoe UI",10),ForeColor=Muted,Location=new Point(14,46),Size=new Size(338,44)};
         var install=Btn("Atualizar agora",()=>{
-            if(busy||signingIn||checkingUpdate||applyingUpdate){
+            if(popups.Count>0){SuspendUpdateNotice();return;}if(busy||signingIn||checkingUpdate||applyingUpdate){
                 PopupMessage(this,"Há uma atividade em andamento. Tente atualizar quando ela terminar.","Atualização pendente");
                 return;
             }
@@ -101,6 +118,22 @@ internal sealed partial class Dashboard
         ShowUpdateNotice("99.0.2");MinimizeToTray();
         if(updateNotice!=null)throw new InvalidOperationException("Notice remained in tray.");
         RestoreTray();
+        ShowUpdateNotice("99.0.3");
+        Exception failure=null;
+        using(var timer=new System.Windows.Forms.Timer{Interval=100}){
+            timer.Tick+=(s,e)=>{
+                timer.Stop();try{
+                    if(popups.Count!=1||updateNotice!=null||deferredUpdateNotice!="99.0.3")throw new InvalidOperationException("Notice not suspended for modal.");
+                    ShowUpdateNotice("99.0.4");
+                    if(updateNotice!=null||deferredUpdateNotice!="99.0.4"||!(Controls[0] is Overlay))throw new InvalidOperationException("Update notice interrupted modal.");
+                }catch(Exception ex){failure=ex;}finally{if(popups.Count>0)popups.Peek().Close();}
+            };
+            timer.Start();PopupMessage(this,"Modal test","Fixture");
+        }
+        if(failure!=null)throw failure;
+        FlushDeferredUpdateNotice();
+        if(updateNotice==null||visibleUpdateNotice!="99.0.4"||popups.Count!=0)throw new InvalidOperationException("Deferred update notice missing.");
+        HideUpdateNotice();
     }
     private void RefreshUpdateUi()
     {
@@ -123,12 +156,12 @@ internal sealed partial class Dashboard
                 updateStatus="Versão "+release.Version.ToString(3)+" autenticada pelo editor.";
             }
         }catch(Exception ex){updateRelease=null;updateStatus=ErrorText(ex);}
-        finally{checkingUpdate=false;if(!IsDisposed&&!Disposing&&!exiting){RefreshUpdateUi();if(manual&&current!="Configurações")Go("Configurações");if(signedUpdate!=null&&UpdateSignature.InstallationEnabled)ShowUpdateNotice(updateRelease.Version.ToString(3));}}
+        finally{checkingUpdate=false;if(!IsDisposed&&!Disposing&&!exiting){RefreshUpdateUi();if(manual&&current!="Configurações"&&popups.Count==0&&!busy&&!signingIn)Go("Configurações");if(signedUpdate!=null&&UpdateSignature.InstallationEnabled)ShowUpdateNotice(updateRelease.Version.ToString(3));}}
     }
     private async void InstallSignedUpdate(){
-        if(!UpdateSignature.InstallationEnabled||signedUpdate==null||busy||signingIn||checkingUpdate||applyingUpdate||testing)return;
+        if(!UpdateSignature.InstallationEnabled||signedUpdate==null||busy||signingIn||checkingUpdate||applyingUpdate||popups.Count>0||testing)return;
         if(PopupMessage(this,"Instalar a versão assinada "+signedUpdate.Metadata.Version+" e reiniciar?","Atualização assinada",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
-        if(busy||signingIn||checkingUpdate||applyingUpdate)return;
+        if(busy||signingIn||checkingUpdate||applyingUpdate||popups.Count>0)return;
         var package=signedUpdate;applyingUpdate=busy=true;RefreshUpdateUi();
         IProgress<int> progress=new Progress<int>(value=>{if(!IsDisposed){updateStatus="Baixando pacote assinado · "+value+"%";RefreshUpdateUi();}});
         try{

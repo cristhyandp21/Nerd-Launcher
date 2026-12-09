@@ -106,7 +106,7 @@ internal sealed partial class Dashboard
         internal DialogResult ShowDialog(IWin32Window owner = null)
         {
             if (shown || disposed) throw new InvalidOperationException("Popup já utilizado.");
-            var previousFocus=FindFocused(host);
+            host.SuspendUpdateNotice();var previousFocus=FindFocused(host);
             var disabled=host.Controls.Cast<Control>().Where(c=>c.Enabled).ToArray();
             Bitmap backdrop=null;
             if (host.Visible && host.ClientSize.Width>0 && host.ClientSize.Height>0) {
@@ -176,7 +176,7 @@ internal sealed partial class Dashboard
                 if(host.popups.Count>0 && host.popups.Peek()==this)host.popups.Pop();
                 if(overlay!=null) { host.Controls.Remove(overlay); }
                 foreach(var c in disabled)if(!c.IsDisposed)c.Enabled=true;
-                if(previousFocus!=null && !previousFocus.IsDisposed && previousFocus.CanFocus)previousFocus.Focus();
+                if(previousFocus!=null && !previousFocus.IsDisposed && previousFocus.CanFocus)previousFocus.Focus();if(host.popups.Count==0&&!host.IsDisposed&&!host.Disposing)host.BeginInvoke((Action)host.FlushDeferredUpdateNotice);
             }
         }
         private static Control FindFocused(Control parent) {

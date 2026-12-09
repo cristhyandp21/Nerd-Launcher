@@ -9,16 +9,120 @@ using System.Net;
 
 internal static class CurseForgeCatalog
 {
-    internal const string Base = "https://redenerds.com.br/api/curseforge/";
+    internal const string Host = "api.redenerds.com.br";
+    internal const string Base = "https://" + Host + "/api/curseforge/";
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(2,2);
     internal static string Value(Dictionary<string,object> d,string k){object v;return d.TryGetValue(k,out v)&&v!=null?Convert.ToString(v,CultureInfo.InvariantCulture):"";}
     internal static object[] Array(Dictionary<string,object> d,string k){object v;return d.TryGetValue(k,out v)?v as object[]??new object[0]:new object[0];}
     internal static bool Id(string s){return Regex.IsMatch(s??"",@"\A[1-9][0-9]{0,9}\z");}
     internal static Dictionary<string,object> Read(string route){
         Gate.Wait();
-        try{return Vanilla.Json(Vanilla.Fetch(Base+route,new[]{"redenerds.com.br"},4*1024*1024));}
+        try
+        {
+            return Vanilla.Json(Vanilla.Fetch(Base + route, new[] { Host }, 4 * 1024 * 1024));
+        }
+        catch (WebException ex)
+        {
+            var response = ex.Response as HttpWebResponse;
+            if (response != null && IsProxyFailure((int)response.StatusCode, route, response.ContentType))
+            {
+                int status = (int)response.StatusCode;
+                response.Dispose();
+                throw new ProxyUnavailable(status, ex);
+            }
+            throw;
+        }
         finally{Gate.Release();}
     }
+    internal sealed class ProxyUnavailable : IOException
+    {
+        internal ProxyUnavailable(int status, Exception inner)
+            : base("Serviço CurseForge da RN Team indisponível (HTTP " + status + "). Tente novamente mais tarde.", inner) { }
+    }
+
+    internal static bool IsProxyFailure(int status, string route, string contentType)
+    {
+        return status == 502 || status == 503 || status == 504 ||
+            status == 404 && (route.StartsWith("mods/search?", StringComparison.Ordinal) ||
+            (contentType ?? "").StartsWith("text/html", StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal sealed class SearchResult
+    {
+        internal Pack[] Packs;
+        internal bool Modrinth;
+        internal bool Fallback;
+        internal DateTime? Cached;
+    }
+
+    private static SearchResult SearchProviders(bool modrinth, Func<Pack[]> curseforge, Func<SearchResult> other)
+    {
+        if (modrinth) return other();
+
+        try
+        {
+            return new SearchResult { Packs = curseforge() };
+        }
+        catch (ProxyUnavailable)
+        {
+            var result = other();
+            result.Fallback = true;
+            return result;
+        }
+    }
+
+    internal static SearchResult SearchModpacks(string term, string game, string loader, int sort, string root, bool modrinth, int limit = 24)
+    {
+        return SearchProviders(modrinth, () => Search(term, 4471, game, loader, sort), () =>
+        {
+            DateTime? cached;
+            var packs = Pack.Search(term, loader, root, out cached, limit, game, sort);
+            return new SearchResult { Packs = packs, Modrinth = true, Cached = cached };
+        });
+    }
+
+    internal static void TestProviderFallback()
+    {
+        if (!IsProxyFailure(404, "mods/search?gameId=432", "text/html") ||
+            !IsProxyFailure(503, "mods/search?gameId=432", "application/json") ||
+            IsProxyFailure(404, "mods/123", "application/json") ||
+            IsProxyFailure(403, "mods/search?gameId=432", "text/html"))
+            throw new IOException("Proxy failure classification failed.");
+
+        var cf = new Pack { Id = "123", Provider = "curseforge" };
+        var mr = new Pack { Id = "abcdefgh" };
+        Func<SearchResult> alternative = () => new SearchResult { Packs = new[] { mr }, Modrinth = true };
+        var result = SearchProviders(false, () => new[] { cf }, alternative);
+        if (result.Fallback || result.Modrinth || result.Packs[0] != cf)
+            throw new IOException("Healthy provider changed.");
+        result = SearchProviders(false, () => { throw new ProxyUnavailable(404, null); }, alternative);
+        if (!result.Fallback || !result.Modrinth || result.Packs[0] != mr)
+            throw new IOException("Provider fallback failed.");
+        result = SearchProviders(true, () => { throw new IOException("Unexpected request."); }, alternative);
+        if (result.Fallback || !result.Modrinth)
+            throw new IOException("Explicit provider selection changed.");
+        try
+        {
+            SearchProviders(false, () => { throw new InvalidDataException("Invalid data."); }, alternative);
+            throw new IOException("Invalid catalog response was accepted.");
+        }
+        catch (InvalidDataException) { }
+    }
+
+    internal static void TestLiveCatalog()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "rn-catalog-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var result = SearchModpacks("", null, null, 0, root, false, 5);
+            if (result.Packs.Length == 0 || result.Packs.Any(p => result.Modrinth == (p.Provider == "curseforge")))
+                throw new IOException("Unexpected catalog results.");
+            Console.WriteLine("PASS live catalog: " + (result.Modrinth ? "Modrinth" : "CurseForge") +
+                ", fallback=" + result.Fallback + ", results=" + result.Packs.Length);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
     internal static bool ValidPage(string url){Uri u;return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.Scheme=="https"&&u.Host=="www.curseforge.com"&&u.IsDefaultPort&&u.UserInfo.Length==0&&u.AbsolutePath.StartsWith("/minecraft/",StringComparison.Ordinal)&&u.Query.Length==0&&u.Fragment.Length==0;}
     internal static int Loader(string s){switch(s){case "forge":return 1;case "fabric":return 4;case "quilt":return 5;case "neoforge":return 6;default:return 0;}}
     internal static Pack[] Search(string term,int category,string game,string loader,int sort=0){
