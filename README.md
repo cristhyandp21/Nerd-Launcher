@@ -18,7 +18,7 @@ Launcher independente da RN Team para Minecraft: Java Edition no Windows, desenv
 
 Windows x64 com .NET Framework 4.8. A integração com o portal utiliza o Microsoft Edge WebView2 Runtime. Extraia o ZIP do Setup e execute o instalador. O uso normal não exige privilégios de administrador.
 
-A versão estável atual é a **0.33.4**. Quando um recurso visual dispensável não estiver disponível, é possível continuar a instalação após confirmar o aviso. Mods obrigatórios não são ignorados.
+A versão estável atual é a **0.33.5**. Quando um recurso visual dispensável não estiver disponível, é possível continuar a instalação após confirmar o aviso. Mods obrigatórios não são ignorados.
 
 Consulte [instalação e remoção](INSTALL.md) e [histórico de alterações](CHANGELOG.md).
 
@@ -31,7 +31,7 @@ A branch principal acompanha o código da versão estável e pode receber ajuste
 ## Segurança e privacidade
 
 - [Política de segurança](SECURITY.md)
-- [Notas de segurança da versão 0.33.4](SECURITY_0.33.4.md)
+- [Notas de segurança da versão 0.33.5](SECURITY_0.33.5.md)
 - [Privacidade](PRIVACY.md)
 - [Assinatura das atualizações](RELEASE_SIGNING.md)
 - [Política de assinatura de código](CODE_SIGNING.md)
