@@ -22,6 +22,8 @@ A versão estável atual é a **0.33.5**. Quando um recurso visual dispensável 
 
 Consulte [instalação e remoção](INSTALL.md) e [histórico de alterações](CHANGELOG.md).
 
+**Linux (prévia):** existe uma edição Linux em desenvolvimento na pasta `linux/` (.NET 10 + Avalonia), com Vanilla, Fabric, Quilt e conta Microsoft/offline. Veja [docs/linux/README.md](docs/linux/README.md) e as [decisões técnicas](docs/linux/DECISOES.md).
+
 ## Desenvolvimento
 
 As instruções de compilação, dependências e testes estão em [BUILD.md](BUILD.md). Para contribuir, consulte [CONTRIBUTING.md](CONTRIBUTING.md).

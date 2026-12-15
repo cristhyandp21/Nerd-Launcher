@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>NerdLauncher.Core</RootNamespace>
+    <AssemblyName>NerdLauncher.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NerdLauncher.Core.Tests" />
+  </ItemGroup>
+</Project>

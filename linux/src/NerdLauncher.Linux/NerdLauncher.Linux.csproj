@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>nerd-launcher</AssemblyName>
+    <RootNamespace>NerdLauncher.Linux</RootNamespace>
+    <ApplicationIcon></ApplicationIcon>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">linux-x64</RuntimeIdentifier>
+    <!-- Sem ICU: evita depender da versão de libicu de cada distro. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../NerdLauncher.Core/NerdLauncher.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Reaproveita o ícone do projeto Windows (sem duplicar binários no repositório). -->
+    <AvaloniaResource Include="../../../rabbit.png" Link="Assets/rabbit.png" />
+  </ItemGroup>
+</Project>

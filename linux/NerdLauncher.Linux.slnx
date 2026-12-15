@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NerdLauncher.Core/NerdLauncher.Core.csproj" />
+    <Project Path="src/NerdLauncher.Linux/NerdLauncher.Linux.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NerdLauncher.Core.Tests/NerdLauncher.Core.Tests.csproj" />
+  </Folder>
+</Solution>

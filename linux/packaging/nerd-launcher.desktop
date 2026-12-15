@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nerd Launcher
+GenericName=Minecraft Launcher
+Comment=Launcher de Minecraft: Java Edition da RN Team
+Exec=@EXEC@
+Icon=nerd-launcher
+Terminal=false
+Categories=Game;
+StartupWMClass=nerd-launcher

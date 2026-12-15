@@ -1,0 +1,15 @@
+Nerd Launcher — edição Linux (prévia) — RN Team — licença MIT
+
+Rodar sem instalar:
+  ./nerd-launcher
+
+Instalar só para o seu usuário (menu de aplicativos + comando "nerd-launcher"):
+  ./install.sh
+
+Testar o núcleo (não precisa de internet):
+  ./nerd-launcher --self-test
+
+Requisitos: Linux x86-64 com glibc 2.27 ou mais nova (Ubuntu 18.04+, Debian 10+, Fedora 28+),
+X11 ou Wayland (via XWayland), fontconfig e drivers OpenGL (para o Minecraft).
+Seus dados ficam em ~/.local/share/RN Team/Nerd Launcher.
+Documentação completa: docs/linux/README.md no repositório.
