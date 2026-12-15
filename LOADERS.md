@@ -20,7 +20,7 @@ Open Instances, select New instance, choose the Minecraft version and loader, co
 
 Fabric/Quilt use official profile JSON, official Maven repositories and published SHA-1 checksums (or those included in the profile). Forge/NeoForge use official checksum-verified installer JARs and execute their client processors in launcher-owned, separate installation folders; these folders are not OS-level security sandboxes. Installer output, generated patched/extra files and published library checksums are verified; local SHA-256 receipts detect changes to generated outputs. Loader-specific library versions take precedence over conflicting Vanilla versions. Forge/NeoForge profiles use the official module path and game arguments.
 
-This does not import game files or instances from CurseForge or the official Minecraft launcher. The existing Java runtime discovery may reuse a compatible local Java installation. Downloads are made using the respective official APIs and Maven services. Checksums fetched from the same provider over HTTPS provide integrity checking, not independent publisher signatures.
+Optional local import can copy (never move) game folders from CurseForge App or Modrinth App instances into a new isolated Nerd Launcher profile when the Minecraft/loader combination is supported. The existing Java runtime discovery may reuse a compatible local Java installation. Downloads are made using the respective official APIs and Maven services. Checksums fetched from the same provider over HTTPS provide integrity checking, not independent publisher signatures.
 
 ## Limitations
 

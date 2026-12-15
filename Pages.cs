@@ -23,7 +23,7 @@ internal sealed partial class Dashboard
     }
     private void Instances(FlowLayoutPanel body)
     {
-        body.Controls.Add(Row(LabelText("Minhas instâncias", 24, Ink, true), Btn("+ Nova instância", () => Edit(null), true)));
+        body.Controls.Add(Row(LabelText("Minhas instâncias", 24, Ink, true), Btn("+ Nova instância", () => Edit(null), true), Btn("Importar de outro launcher", ImportFromOtherLaunchers)));
         AddLaunchStatus(body); HomeTransfers(body,WidthForPage); if (data.Instances.Count == 0) body.Controls.Add(LabelText("Crie uma instância para preparar o Minecraft Vanilla."));
         foreach (var instance in data.Instances)
         {
