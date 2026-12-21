@@ -73,7 +73,7 @@ internal static partial class Vanilla
                 total+=Convert.ToInt64(f["fileLength"]);if(total>PackTotalLimit||!seen.Add(relative))throw new IOException("Pacote acima do limite ou arquivo duplicado.");
                 var source=CfResolveSource(root,f,meta);if(source==null){var request=CfManualRequest(f,meta);if(CfManualReady(root,request))source=CfManualSource(root,request);else{request.CanSkipVisual=CfCanSkipVisual(category,request.FileName,pid,files.Values);missing.Add(relative,request);}}if(source!=null)sources.Add(relative,source);plan.Add(new KeyValuePair<string,Dictionary<string,object>>(relative,f));report("Verificando fontes: "+(++checkedSources)+"/"+refs.Length);
             }
-            foreach(var entry in zip.Entries)if(entry.FullName.StartsWith("overrides/",StringComparison.Ordinal)&&seen.Contains(entry.FullName.Substring(10)))throw new IOException("Override conflita com arquivo verificado.");
+            // CurseForge overrides take precedence over manifest files after their downloads have been verified.
             if(missing.Count>0){
                 report("Aguardando "+missing.Count+" arquivo(s) de download manual.");
                 if(manual==null)throw new IOException("Download manual necessário: "+string.Join("; ",missing.Values.Select(v=>v.ToString())));
@@ -86,7 +86,12 @@ internal static partial class Vanilla
                 try{
                     int n=0;
                     foreach(var pair in plan){token.ThrowIfCancellationRequested();report("Instalando pacote: "+n+"/"+plan.Count+" · "+Path.GetFileName(pair.Key));string cached=CfCacheFromSource(root,pair.Value,sources[pair.Key],token),dest=PackPath(stage,pair.Key);Directory.CreateDirectory(Path.GetDirectoryName(dest));File.Copy(cached,dest,false);report("Instalando pacote: "+(++n)+"/"+plan.Count);}
-                    report("Aplicando configurações do modpack...");ExtractPackOverrides(zip,stage,token);token.ThrowIfCancellationRequested();Directory.Move(stage,target);return profile;
+                    report("Aplicando arquivos do modpack...");
+                    int replaced=ExtractPackOverrides(zip,stage,token);
+                    if(replaced>0)report("Arquivos substituídos pelos overrides: "+replaced);
+                    token.ThrowIfCancellationRequested();
+                    Directory.Move(stage,target);
+                    return profile;
                 }finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
             }
         }

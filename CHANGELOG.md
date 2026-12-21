@@ -1,3 +1,13 @@
+# Nerd Launcher 0.33.6
+
+- CurseForge: arquivos do diretório overrides do pacote verificado substituem arquivos com o mesmo caminho na nova instância, em vez de interromper a instalação.
+- Os downloads do manifesto continuam obrigatórios e verificados; o cache de arquivos originais, instâncias existentes, limites de extração e validação de caminhos são preservados.
+- O comportamento de conflitos do Modrinth permanece inalterado.
+
+Testes locais: ATM10 Sky 2.5.0 (CurseForge 9981054, NeoForge 1.21.1) instalado integralmente: 339 arquivos do manifesto, 8 overrides coincidentes, 331 JARs e 2229 arquivos finais. O erro original foi reproduzido na 0.33.5. Testes de override, segurança, interface, catálogo, CurseForge e pacotes oficiais aprovados. Jogo não iniciado. Sem Authenticode ou auditoria independente.
+
+---
+
 # Nerd Launcher 0.33.5
 
 - Novo proxy independente do CurseForge em https://api.redenerds.com.br/api/curseforge/ para consultas de catálogo, versões e dependências.

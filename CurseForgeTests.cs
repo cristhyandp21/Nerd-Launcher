@@ -1,12 +1,67 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 
 internal static partial class Vanilla
 {
+    internal static void TestCfPackOverrides()
+    {
+        string root=Path.Combine(Path.GetTempPath(),"nerd-cf-overrides-"+Guid.NewGuid().ToString("N"));
+        string stage=Path.Combine(root,"stage"),cache=Path.Combine(root,"cache.jar");
+        Directory.CreateDirectory(Path.Combine(stage,"mods"));
+        try{
+            var original=Utf8.GetBytes("verified manifest file");
+            File.WriteAllBytes(cache,original);
+            File.Copy(cache,Path.Combine(stage,"mods","fixture.jar"));
+            string archive=Path.Combine(root,"pack.zip");
+            using(var stream=File.Create(archive))using(var zip=new ZipArchive(stream,ZipArchiveMode.Create)){
+                using(var writer=new StreamWriter(zip.CreateEntry("overrides/mods/FIXTURE.jar").Open(),Utf8))writer.Write("pack replacement");
+                using(var writer=new StreamWriter(zip.CreateEntry("overrides/config/fixture.txt").Open(),Utf8))writer.Write("common");
+                using(var writer=new StreamWriter(zip.CreateEntry("client-overrides/config/fixture.txt").Open(),Utf8))writer.Write("client");
+                using(var writer=new StreamWriter(zip.CreateEntry("overrides/config/redenerds-deviceguard/client/private.txt").Open(),Utf8))writer.Write("blocked");
+            }
+            using(var stream=File.OpenRead(archive))using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
+                if(ExtractPackOverrides(zip,stage,CancellationToken.None)!=2)throw new IOException("Override replacement count invalid.");
+            }
+            if(File.ReadAllText(Path.Combine(stage,"mods","fixture.jar"))!="pack replacement"||
+                File.ReadAllText(Path.Combine(stage,"config","fixture.txt"))!="client"||
+                !File.ReadAllBytes(cache).SequenceEqual(original)||
+                File.Exists(Path.Combine(stage,"config","redenerds-deviceguard","client","private.txt")))
+                throw new IOException("Override precedence, cache preservation or private path protection failed.");
+
+            foreach(var names in new[]{
+                new[]{"overrides/../outside.txt"},
+                new[]{"overrides/nerd-installed.txt"},
+                new[]{"overrides/config/duplicate.txt","overrides/config/DUPLICATE.txt"}
+            }){
+                using(var stream=File.Create(archive))using(var zip=new ZipArchive(stream,ZipArchiveMode.Create)){
+                    foreach(var name in names)using(var writer=new StreamWriter(zip.CreateEntry(name).Open(),Utf8))writer.Write("rejected");
+                }
+                bool rejected=false;
+                using(var stream=File.OpenRead(archive))using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
+                    try{ExtractPackOverrides(zip,stage,CancellationToken.None);}
+                    catch(InvalidDataException){rejected=true;}
+                }
+                if(!rejected||File.Exists(Path.Combine(root,"outside.txt"))||File.Exists(Path.Combine(stage,"nerd-installed.txt")))
+                    throw new IOException("Unsafe override accepted.");
+            }
+
+            using(var stream=File.OpenRead(archive))using(var zip=new ZipArchive(stream,ZipArchiveMode.Read))
+            using(var cancelled=new CancellationTokenSource()){
+                cancelled.Cancel();
+                bool rejected=false;
+                try{ExtractPackOverrides(zip,stage,cancelled.Token);}catch(OperationCanceledException){rejected=true;}
+                if(!rejected)throw new IOException("Override cancellation ignored.");
+            }
+            Console.WriteLine("PASS CurseForge override precedence, cache, unsafe paths, duplicates and cancellation");
+        }finally{Directory.Delete(root,true);}
+    }
+
     internal static void TestCurseForgeLive(){
+        TestCfPackOverrides();
         string root=Path.Combine(Path.GetTempPath(),"nerd-cf-test-"+Guid.NewGuid().ToString("N"));
         var i=new Instance{Id=Guid.NewGuid().ToString("N"),GameVersion="1.21.1",Loader="neoforge",LoaderVersion="21.1.265",Memory=4096,Name="Test"};
         Directory.CreateDirectory(root);
@@ -74,6 +129,18 @@ internal static partial class Vanilla
             var packdir=Path.Combine(root,"instances",pack.GameVersion,pack.Id);
             if(pack.PackProvider!="curseforge"||!CfValid(Path.Combine(packdir,"mods",name),size,hash)||File.ReadAllText(Path.Combine(packdir,"config","test.txt"))!="fixture override")throw new IOException("Pack fixture failed");
             Console.WriteLine("PASS pack manifest, batch metadata, install and override");
+            // A second archive overlays the verified manifest JAR with different content.
+            using(var stream=File.Open(fixture,FileMode.Open,FileAccess.ReadWrite))
+            using(var zip=new ZipArchive(stream,ZipArchiveMode.Update)){
+                using(var w=new StreamWriter(zip.CreateEntry("overrides/mods/"+name).Open(),Utf8))w.Write("publisher override");
+            }
+            var overlaid=CfInstallPackArchive(root,fixture,"12345","12346","Override fixture","1.0",4096,Console.WriteLine,CancellationToken.None);
+            var overlaidPath=Path.Combine(root,"instances",overlaid.GameVersion,overlaid.Id,"mods",name);
+            string originalCache=Path.Combine(root,"curseforge-cache",hash.Substring(0,2),hash);
+            if(File.ReadAllText(overlaidPath)!="publisher override"||!CfValid(originalCache,size,hash)||
+                !CfValid(Path.Combine(packdir,"mods",name),size,hash))
+                throw new IOException("Manifest collision override or cache preservation failed.");
+            Console.WriteLine("PASS manifest collision replacement and verified cache preservation");
             var alternatives=CfBatch("mods/files","fileIds",new[]{"8312220","8842741","9594031","4584380","5296814","6692943","7670377","8121633","9040438","9100267"},CancellationToken.None);
             if(alternatives.Length!=10)throw new IOException("Missing alternative metadata");
             foreach(var alternative in alternatives){

@@ -116,9 +116,9 @@ internal static partial class Vanilla
         throw new IOException("Não foi possível verificar o arquivo "+f.Path,last);
     }
     private static bool PackPrivateOverride(string relative){string normalized=(relative??"").Replace((char)92,(char)47).TrimEnd((char)47);return normalized.Equals("config/redenerds-deviceguard/client",StringComparison.OrdinalIgnoreCase)||normalized.StartsWith("config/redenerds-deviceguard/client/",StringComparison.OrdinalIgnoreCase)||normalized.EndsWith("/installation-private.pk8",StringComparison.OrdinalIgnoreCase)||normalized.EndsWith("/installation-public.der",StringComparison.OrdinalIgnoreCase);}
-    private static void ExtractPackOverrides(ZipArchive zip,string stage,CancellationToken token)
+    private static int ExtractPackOverrides(ZipArchive zip,string stage,CancellationToken token)
     {
-        long total=0;int count=0;
+        long total=0;int count=0,replaced=0;
         foreach(var prefix in new[]{"overrides/","client-overrides/"}){
             var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var entry in zip.Entries.Where(e=>e.FullName.StartsWith(prefix,StringComparison.Ordinal))){
@@ -131,7 +131,8 @@ internal static partial class Vanilla
                 if(!seen.Add(relative)||++count>10000||entry.Length>PackFileLimit||total+entry.Length>PackTotalLimit)
                     throw new InvalidDataException("Overrides excedem limites ou contêm duplicatas.");
                 total+=entry.Length;
-                // Conflicts with manifest files are checked before extraction.
+                // Only the staged instance is changed; verified cache files are never overwritten.
+                if(File.Exists(path))replaced++;
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 using(var source=entry.Open())using(var dest=new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None)){
                     Copy(source,dest,entry.Length,token);
@@ -139,6 +140,7 @@ internal static partial class Vanilla
                 }
             }
         }
+        return replaced;
     }
     internal static Instance InstallPackFiles(string root,string archive,Pack pack,PackRelease release,string id,int memory,Action<string> report,CancellationToken token)
     {
